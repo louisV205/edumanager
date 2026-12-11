@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_login_page_is_accessible(): void
     {
         $response = $this->get('/login');
@@ -15,6 +18,7 @@ class AuthenticationTest extends TestCase
 
     public function test_student_login_redirects_to_student_dashboard(): void
     {
+        $this->seed();
         $response = $this->post('/login', [
             'login' => '22A10001',
             'password' => 'password',
@@ -25,6 +29,7 @@ class AuthenticationTest extends TestCase
 
     public function test_lecturer_login_redirects_to_lecturer_dashboard(): void
     {
+        $this->seed();
         $response = $this->post('/login', [
             'login' => 'GV00128',
             'password' => 'password',
