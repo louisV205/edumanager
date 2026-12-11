@@ -3,9 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class RegistrationPeriod extends Model
 {
+    public const OPEN = 'Đang mở';
+
+    public const STATUSES = ['Chưa mở', self::OPEN, 'Đã đóng'];
+
     protected $fillable = [
         'semester_id',
         'period_name',
@@ -31,8 +36,22 @@ class RegistrationPeriod extends Model
         return $this->hasMany(Enrollment::class);
     }
 
-    public function isOpen(): bool
+    public static function gateIsOpen(): bool
     {
-        return $this->status === 'ĐANG MỞ' || $this->status === 'Đang mở';
+        return (bool) DB::table('registration_gate')->where('id', 1)->value('is_open');
+    }
+
+    public function isOpen(?bool $gateOpen = null): bool
+    {
+        if (!in_array($this->status, [self::OPEN, 'ĐANG MỞ'], true)) {
+            return false;
+        }
+
+        // CSDL lưu lịch theo giờ Việt Nam, giống với dữ liệu đợt đăng ký trước đây.
+        $now = now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s');
+
+        return $now >= $this->start_date->format('Y-m-d H:i:s')
+            && $now < $this->end_date->format('Y-m-d H:i:s')
+            && ($gateOpen ?? self::gateIsOpen());
     }
 }
