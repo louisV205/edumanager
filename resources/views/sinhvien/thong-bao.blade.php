@@ -565,54 +565,56 @@
       font-size: 10px;
       text-align: right;
     }
-  </style>
+    .tab, .notice-item { text-decoration:none; }
+    .notice-item { display:block; color:inherit; }
+    .notice-item.selected { box-shadow:inset 0 0 0 1px #b6cddd; }
+    .notice-message { border-radius:8px; margin:0 0 14px; padding:10px 14px; background:#edf8f3; color:#176347; }
+    .notice-message.error { background:#fff1ee; color:#9a3d27; }
+    .notice-pagination { display:flex; gap:12px; padding:12px 18px; }
+</style>
+  <link rel="stylesheet" href="{{ asset('css/student-ui.css') }}">
+  <script src="{{ asset('js/student-ui.js') }}" defer></script>
 </head>
 
-<body>
+<body class="student-portal student-thong-bao">
 
   <!-- HEADER -->
   <header class="topbar">
 
-    <a href="/sinhvien/dashboard" class="brand">
+    <a href="{{ route('sinhvien.dashboard') }}" class="brand">
       <span class="brand-mark">E</span>
       EduManager
     </a>
 
     <div class="top-actions">
 
-      <select class="term-select" aria-label="Học kỳ">
-        <option>Học kỳ 1 · 2026–2027</option>
-        <option>Học kỳ 2 · 2025–2026</option>
-        <option>Học kỳ 1 · 2025–2026</option>
-      </select>
+      <span class="term-select">{{ $semesterBadge }}</span>
 
-      <button class="icon-button" aria-label="Trợ giúp">
-        ?
-      </button>
 
-      <a href="/sinhvien/thong-bao"
+
+      <a href="{{ route('sinhvien.thongbao') }}"
          class="icon-button notification-button"
          aria-label="Thông báo">
         ♧
-        <span class="notification-dot"></span>
+        @if ($unreadCount > 0)
+          <span class="notification-dot"></span>
+        @endif
       </a>
 
       <!-- CLICK AVATAR / USER INFO TO OPEN PROFILE -->
-      <a href="/sinhvien/ho-so"
+      <a href="{{ route('sinhvien.hoso') }}"
          class="profile"
          aria-label="Mở hồ sơ cá nhân">
 
-        <div class="avatar">NA</div>
-
-        <div class="profile-name">
-          Nguyễn An
-          <span class="profile-id">
-            Sinh viên · 22A10001
-          </span>
-        </div>
+        <div class="avatar">{{ $userInitials }}</div>
+        <div class="profile-name">{{ $userName }}<span class="profile-id">Sinh viên · {{ $userCode }}</span></div>
 
       </a>
 
+        <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
+          @csrf
+          <button type="submit" class="student-action">Đăng xuất</button>
+        </form>
     </div>
   </header>
 
@@ -627,29 +629,29 @@
 
       <nav class="nav" aria-label="Điều hướng chính">
 
-        <a href="/sinhvien/dashboard">
+        <a href="{{ route('sinhvien.dashboard') }}">
           <span class="nav-icon">⌂</span>
           Dashboard
         </a>
 
-        <a href="/sinhvien/dang-ky">
+        <a href="{{ route('sinhvien.dangky') }}"">
           <span class="nav-icon">▤</span>
           Đăng ký học phần
         </a>
 
-        <a href="/sinhvien/thoi-khoa-bieu">
+        <a href="{{ route('sinhvien.thoikhoabieu') }}"">
           <span class="nav-icon">▦</span>
           Thời khóa biểu
         </a>
 
-        <a href="/sinhvien/ket-qua">
+        <a href="{{ route('sinhvien.ketqua') }}"">
           <span class="nav-icon">◷</span>
           Kết quả học tập
         </a>
 
         <!-- ĐÃ BỎ MỤC HỒ SƠ CÁ NHÂN -->
 
-        <a class="active" href="/sinhvien/thong-bao">
+        <a class="active" href="{{ route('sinhvien.thongbao') }}" aria-current="page">
           <span class="nav-icon">◉</span>
           Thông báo
         </a>
@@ -667,262 +669,110 @@
 
     <!-- MAIN -->
     <main>
-
-      <div class="breadcrumb">
-        Sinh viên&nbsp; / &nbsp;<b>Thông báo</b>
-      </div>
-
-      <!-- PAGE HEADING -->
+      <div class="breadcrumb">Sinh viên / <b>Thông báo</b></div>
       <section class="page-heading">
-
-        <div>
-          <h1>Thông báo</h1>
-
-          <p class="subtitle">
-            Cập nhật tin học vụ, lịch học và thông tin dành cho bạn.
-          </p>
-        </div>
-
+        <div><h1>Thông báo</h1><p class="subtitle">Cập nhật tin học vụ, lịch học và thông tin dành cho bạn.</p></div>
         <div class="heading-actions">
-
-          <span class="unread-counter">
-            2 thông báo chưa đọc
-          </span>
-
-          <button class="light-button">
-            Đánh dấu tất cả đã đọc
-          </button>
-
+          <span class="unread-counter">{{ $unreadCount }} thông báo chưa đọc</span>
+          @if ($unreadCount > 0)
+            <form method="POST" action="{{ route($route . '.readall') }}">
+              @csrf
+              <button class="light-button" type="submit">Đánh dấu tất cả đã đọc</button>
+            </form>
+          @endif
         </div>
-
       </section>
 
-      <!-- NOTIFICATION CONTENT -->
+      @if (session('error'))
+        <p class="notice-message error" role="alert">{{ session('error') }}</p>
+      @elseif (session('success'))
+        <p class="notice-message" role="status">{{ session('success') }}</p>
+      @endif
+
       <section class="notice-layout">
-
-        <!-- LEFT: NOTIFICATION LIST -->
         <div class="list-panel">
-
           <div class="list-toolbar">
-
-            <div class="tabs">
-
-              <span class="tab active">
-                Tất cả <b>4</b>
-              </span>
-
-              <span class="tab">
-                Chưa đọc <b>2</b>
-              </span>
-
-              <span class="tab">
-                Đã đọc
-              </span>
-
-            </div>
-
-            <label class="search">
-              <span>⌕</span>
-              <input
-                type="search"
-                placeholder="Tìm thông báo"
-              />
-            </label>
-
+            <nav class="tabs" aria-label="Trạng thái thông báo">
+              @foreach (['all' => 'Tất cả', 'unread' => 'Chưa đọc', 'read' => 'Đã đọc'] as $tab => $label)
+                <a href="{{ route($route, ['tab' => $tab, 'keyword' => $keyword]) }}"
+                  @class(['tab', 'active' => $currentTab === $tab])>
+                  {{ $label }} @if($tab === 'all') <b>{{ $totalCount }}</b> @elseif($tab === 'unread') <b>{{ $unreadCount }}</b> @endif
+                </a>
+              @endforeach
+            </nav>
+            <form method="GET" action="{{ route($route) }}">
+              <input type="hidden" name="tab" value="{{ $currentTab }}">
+              <div class="student-notice-search">
+                <label class="search"><span aria-hidden="true">⌕</span><input type="search" name="keyword" list="notice-topics" value="{{ $keyword }}" aria-label="Tìm thông báo" placeholder="Tìm nhanh theo chủ đề"></label>
+                <button type="submit" class="student-action">Tìm</button>
+              </div>
+              <datalist id="notice-topics">
+                <option value="Đăng ký học phần"></option>
+                <option value="Thời khóa biểu"></option>
+                <option value="Kết quả học tập"></option>
+                <option value="Học phí"></option>
+              </datalist>
+            </form>
           </div>
 
-          <div class="list-caption">
-            Gần đây
-          </div>
-
-          <!-- NOTICE 1 -->
-          <article class="notice-item unread">
-
-            <div class="item-top">
-
-              <div class="item-title">
-                Lịch học tuần này đã được cập nhật
+          <div class="list-caption">Gần đây</div>
+          @forelse ($notices as $notice)
+            <a href="{{ route($route, ['id' => $notice->id, 'tab' => $currentTab, 'keyword' => $keyword, 'page' => $notices->currentPage()]) }}"
+              @class(['notice-item', 'unread' => !$notice->pivot->is_read, 'selected' => $selectedNotice?->is($notice)])>
+              <div class="item-top">
+                <strong class="item-title">{{ $notice->title }}</strong>
+                @unless ($notice->pivot->is_read)<span class="unread-label">Chưa đọc</span>@endunless
               </div>
+              <div class="item-meta">{{ $notice->author?->name ?? 'Phòng Đào tạo' }} · {{ ($notice->published_at ?? $notice->created_at)?->format('d/m/Y H:i') }}</div>
+              <p class="item-preview">{{ \Illuminate\Support\Str::limit($notice->content, 120) }}</p>
+            </a>
+          @empty
+            <p class="list-caption">Không có thông báo phù hợp.</p>
+          @endforelse
 
-              <span class="unread-label">
-                Chưa đọc
-              </span>
-
-            </div>
-
-            <div class="item-meta">
-              <span>Phòng Đào tạo</span>
-              <span class="meta-separator">•</span>
-              <time>20/11/2026 · 08:30</time>
-            </div>
-
-            <p class="item-preview">
-              Thời khóa biểu tuần 16–22/11 đã có cập nhật.
-              Vui lòng kiểm tra thời gian và phòng học trước khi đến lớp.
-            </p>
-
-          </article>
-
-          <!-- NOTICE 2 -->
-          <article class="notice-item unread">
-
-            <div class="item-top">
-
-              <div class="item-title">
-                Nhắc nhở kiểm tra đăng ký học phần
-              </div>
-
-              <span class="unread-label">
-                Chưa đọc
-              </span>
-
-            </div>
-
-            <div class="item-meta">
-              <span>Phòng Đào tạo</span>
-              <span class="meta-separator">•</span>
-              <time>19/11/2026 · 14:15</time>
-            </div>
-
-            <p class="item-preview">
-              Bạn hãy rà soát danh sách lớp đã đăng ký và thời khóa biểu
-              để kịp thời phát hiện lịch học bị trùng.
-            </p>
-
-          </article>
-
-          <!-- NOTICE 3 -->
-          <article class="notice-item">
-
-            <div class="item-top">
-
-              <div class="item-title">
-                Kết quả học tập đã được cập nhật
-              </div>
-
-            </div>
-
-            <div class="item-meta">
-              <span>Phòng Đào tạo</span>
-              <span class="meta-separator">•</span>
-              <time>18/11/2026 · 09:00</time>
-            </div>
-
-            <p class="item-preview">
-              Một số điểm học phần đã được công bố.
-              Truy cập mục Kết quả học tập để xem chi tiết theo học kỳ.
-            </p>
-
-          </article>
-
-          <!-- NOTICE 4 -->
-          <article class="notice-item">
-
-            <div class="item-top">
-
-              <div class="item-title">
-                Xác nhận đăng ký học phần thành công
-              </div>
-
-            </div>
-
-            <div class="item-meta">
-              <span>EduManager</span>
-              <span class="meta-separator">•</span>
-              <time>16/11/2026 · 10:42</time>
-            </div>
-
-            <p class="item-preview">
-              Danh sách học phần đăng ký của bạn đã được ghi nhận.
-              Bạn có thể xem các lớp trong thời khóa biểu.
-            </p>
-
-          </article>
-
+          @if ($notices->hasPages())
+            <nav class="notice-pagination" aria-label="Phân trang thông báo">
+              @if ($notices->previousPageUrl())<a class="light-button" href="{{ $notices->previousPageUrl() }}">Trang trước</a>@endif
+              @if ($notices->nextPageUrl())<a class="light-button" href="{{ $notices->nextPageUrl() }}">Trang sau</a>@endif
+            </nav>
+          @endif
         </div>
 
-        <!-- RIGHT: NOTIFICATION DETAIL -->
         <aside class="detail-panel">
-
-          <span class="detail-label">
-            Lịch học
-          </span>
-
-          <h2 class="detail-title">
-            Lịch học tuần này đã được cập nhật
-          </h2>
-
-          <div class="sender-row">
-
-            <span class="sender-avatar">
-              ĐT
-            </span>
-
-            <div>
-
-              <div class="sender-name">
-                Phòng Đào tạo
+          @if ($selectedNotice)
+            <span class="detail-label">{{ $selectedNotice->scope }}</span>
+            <h2 class="detail-title">{{ $selectedNotice->title }}</h2>
+            <div class="sender-row">
+              <span class="sender-avatar">ĐT</span>
+              <div><div class="sender-name">{{ $selectedNotice->author?->name ?? 'Phòng Đào tạo' }}</div><div class="sender-scope">Phòng Đào tạo</div></div>
+            </div>
+            <div class="detail-time">{{ ($selectedNotice->published_at ?? $selectedNotice->created_at)?->format('d/m/Y · H:i') }}</div>
+            <div class="detail-content" style="white-space: pre-line;">{{ $selectedNotice->content }}</div>
+            @if ($selectedNotice->section)
+              <div class="detail-callout">
+                <div class="callout-title">Lớp học phần</div>
+                <div class="callout-text">{{ $selectedNotice->section->section_code }} · {{ $selectedNotice->section->course?->course_name }}</div>
               </div>
-
-              <div class="sender-scope">
-                Gửi đến sinh viên
-              </div>
-
+            @endif
+            <div class="detail-actions">
+              @unless ($selectedNotice->pivot->is_read)
+                <form method="POST" action="{{ route($route . '.read', $selectedNotice->id) }}">
+                  @csrf
+                  <button class="primary-button" type="submit">Đánh dấu đã đọc</button>
+                </form>
+              @else
+                <span class="sender-scope">✓ Đã đọc</span>
+              @endunless
             </div>
-
-          </div>
-
-          <div class="detail-time">
-            20/11/2026 lúc 08:30
-          </div>
-
-          <div class="detail-content">
-
-            <p>
-              Thời khóa biểu tuần từ ngày 16/11 đến 22/11
-              đã được cập nhật trên hệ thống EduManager.
-            </p>
-
-            <p>
-              Vui lòng kiểm tra lại lịch học, giảng viên và phòng học
-              trước mỗi buổi. Nếu có thay đổi, thông tin mới nhất
-              sẽ được hiển thị trong mục Thời khóa biểu.
-            </p>
-
-          </div>
-
-          <div class="detail-callout">
-
-            <div class="callout-title">
-              Tuần đang xem
-            </div>
-
-            <div class="callout-text">
-              16 – 22 tháng 11, 2026
-            </div>
-
-          </div>
-
-          <div class="detail-actions">
-
-            <button class="primary-button">
-              Đánh dấu đã đọc
-            </button>
-
-            <a href="/sinhvien/thoi-khoa-bieu"
-               class="light-button">
-              Mở thời khóa biểu
-            </a>
-
-          </div>
-
+          @else
+            <p>Thông báo sẽ hiển thị ở đây khi có nội dung được gửi đến bạn.</p>
+          @endif
         </aside>
-
       </section>
-
     </main>
 
   </div>
 
+  @include('sinhvien.dialogs')
 </body>
 </html>

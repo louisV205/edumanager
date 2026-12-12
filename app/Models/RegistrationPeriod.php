@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -39,6 +40,18 @@ class RegistrationPeriod extends Model
     public static function gateIsOpen(): bool
     {
         return (bool) DB::table('registration_gate')->where('id', 1)->value('is_open');
+    }
+
+    public function scopeCurrentlyOpen(Builder $query, ?bool $gateOpen = null): Builder
+    {
+        if (!($gateOpen ?? self::gateIsOpen())) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $now = now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s');
+
+        return $query->whereIn('status', [self::OPEN, 'ĐANG MỞ'])
+            ->where('start_date', '<=', $now)->where('end_date', '>', $now);
     }
 
     public function isOpen(?bool $gateOpen = null): bool

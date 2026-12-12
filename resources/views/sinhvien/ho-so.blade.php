@@ -530,15 +530,22 @@
       font-size: 10px;
       text-align: right;
     }
+    #contact-dialog { width: min(440px, calc(100% - 32px)); border: 1px solid #dbe4ee; border-radius: 14px; padding: 22px; color: inherit; }
+    #contact-dialog::backdrop { background: rgb(15 23 42 / 45%); }
+    #contact-dialog label { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
+    #contact-dialog input { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px; font: inherit; }
+    #contact-dialog [role="alert"] { color: #b91c1c; font-size: 14px; }
   </style>
+  <link rel="stylesheet" href="{{ asset('css/student-ui.css') }}">
+  <script src="{{ asset('js/student-ui.js') }}" defer></script>
 </head>
 
-<body>
+<body class="student-portal student-ho-so">
 
   <!-- HEADER -->
   <header class="topbar">
 
-    <a href="/sinhvien/dashboard" class="brand">
+    <a href="{{ route('sinhvien.dashboard') }}" class="brand">
       <span class="brand-mark">E</span>
       EduManager
     </a>
@@ -551,9 +558,9 @@
         <option>Học kỳ 1 · 2025–2026</option>
       </select>
 
-      <button class="icon-button" aria-label="Trợ giúp">?</button>
 
-      <a href="/sinhvien/thong-bao"
+
+      <a href="{{ route('sinhvien.thongbao') }}"
          class="icon-button notification-button"
          aria-label="Thông báo">
         ♧
@@ -561,19 +568,23 @@
       </a>
 
       <!-- CLICK AVATAR OR USER INFO TO OPEN PROFILE -->
-      <a href="/sinhvien/ho-so"
+      <a href="{{ route('sinhvien.hoso') }}"
          class="profile"
-         aria-label="Mở hồ sơ cá nhân">
+         aria-label="Mở hồ sơ cá nhân" aria-current="page">
 
-        <div class="avatar">NA</div>
+        <div class="avatar">{{ mb_strtoupper(mb_substr($student->fullname, 0, 1)) }}</div>
 
         <div class="profile-name">
-          Nguyễn An
-          <span class="profile-id">Sinh viên · 22A10001</span>
+          {{ $student->fullname }}
+          <span class="profile-id">Sinh viên · {{ $student->student_code }}</span>
         </div>
 
       </a>
 
+        <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
+          @csrf
+          <button type="submit" class="student-action">Đăng xuất</button>
+        </form>
     </div>
   </header>
 
@@ -586,27 +597,27 @@
 
       <nav class="nav" aria-label="Điều hướng chính">
 
-        <a href="/sinhvien/dashboard">
+        <a href="{{ route('sinhvien.dashboard') }}">
           <span class="nav-icon">⌂</span>
           Dashboard
         </a>
 
-        <a href="/sinhvien/dang-ky">
+        <a href="{{ route('sinhvien.dangky') }}"">
           <span class="nav-icon">▤</span>
           Đăng ký học phần
         </a>
 
-        <a href="/sinhvien/thoi-khoa-bieu">
+        <a href="{{ route('sinhvien.thoikhoabieu') }}"">
           <span class="nav-icon">▦</span>
           Thời khóa biểu
         </a>
 
-        <a href="/sinhvien/ket-qua">
+        <a href="{{ route('sinhvien.ketqua') }}"">
           <span class="nav-icon">◷</span>
           Kết quả học tập
         </a>
 
-        <a href="/sinhvien/thong-bao">
+        <a href="{{ route('sinhvien.thongbao') }}">
           <span class="nav-icon">◉</span>
           Thông báo
         </a>
@@ -624,6 +635,7 @@
 
     <!-- MAIN -->
     <main>
+      @if (session('success')) <p role="status">{{ session('success') }}</p> @endif
 
       <div class="breadcrumb">
         Sinh viên&nbsp; / &nbsp;<b>Hồ sơ cá nhân</b>
@@ -639,7 +651,7 @@
           </p>
         </div>
 
-        <button class="edit-button">
+        <button type="button" class="edit-button" onclick="document.getElementById('contact-dialog').showModal()">
           ✎&nbsp; Chỉnh sửa thông tin liên hệ
         </button>
 
@@ -648,23 +660,23 @@
       <!-- PROFILE BANNER -->
       <section class="profile-banner">
 
-        <div class="large-avatar">NA</div>
+        <div class="large-avatar">{{ mb_strtoupper(mb_substr($student->fullname, 0, 1)) }}</div>
 
         <div class="banner-info">
 
-          <div class="student-name">Nguyễn An</div>
+          <div class="student-name">{{ $student->fullname }}</div>
 
           <div class="student-meta">
-            <span>Mã sinh viên: 22A10001</span>
+            <span>Mã sinh viên: {{ $student->student_code }}</span>
             <span class="meta-dot"></span>
-            <span>Lớp: 22A1</span>
+            <span>Lớp: {{ $student->classname ?? "—" }}</span>
             <span class="meta-dot"></span>
-            <span>Ngành Công nghệ thông tin</span>
+            <span>Ngành {{ $student->major ?? "—" }}</span>
           </div>
 
         </div>
 
-        <span class="student-status">Đang theo học</span>
+        <span class="student-status">{{ $student->status ?? "—" }}</span>
 
       </section>
 
@@ -688,27 +700,27 @@
 
               <div class="info-item">
                 <div class="info-label">Họ và tên</div>
-                <div class="info-value">Nguyễn An</div>
+                <div class="info-value">{{ $student->fullname }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Mã sinh viên</div>
-                <div class="info-value">22A10001</div>
+                <div class="info-value">{{ $student->student_code }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Giới tính</div>
-                <div class="info-value">Nam</div>
+                <div class="info-value">{{ $student->gender ?? "—" }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Ngày sinh</div>
-                <div class="info-value">15/03/2004</div>
+                <div class="info-value">{{ $student->dob?->format("d/m/Y") ?? "—" }}</div>
               </div>
 
               <div class="info-item full">
                 <div class="info-label">Nơi sinh</div>
-                <div class="info-value">Hà Nội</div>
+                <div class="info-value">{{ $student->pob ?? "—" }}</div>
               </div>
 
             </div>
@@ -722,11 +734,11 @@
               <div>
                 <div class="card-title">Thông tin liên hệ</div>
                 <div class="card-description">
-                  Các thông tin bạn có thể đề nghị cập nhật
+                  Các thông tin bạn có thể tự cập nhật
                 </div>
               </div>
 
-              <button class="small-edit">Chỉnh sửa</button>
+              <button type="button" class="small-edit" onclick="document.getElementById('contact-dialog').showModal()">Chỉnh sửa</button>
 
             </div>
 
@@ -739,7 +751,7 @@
                 <div class="contact-text">
                   <div class="contact-label">Email sinh viên</div>
                   <div class="contact-value">
-                    22a10001@student.huce.edu.vn
+                    {{ $user->email }}
                   </div>
                 </div>
 
@@ -751,7 +763,7 @@
 
                 <div class="contact-text">
                   <div class="contact-label">Số điện thoại</div>
-                  <div class="contact-value">0912 000 001</div>
+                  <div class="contact-value">{{ $user->phone ?? "—" }}</div>
                 </div>
 
               </div>
@@ -763,7 +775,7 @@
                 <div class="contact-text">
                   <div class="contact-label">Địa chỉ liên hệ</div>
                   <div class="contact-value">
-                    Số 10 Láng Hạ, Đống Đa, Hà Nội
+                    {{ $user->address ?? "—" }}
                   </div>
                 </div>
 
@@ -791,27 +803,27 @@
 
               <div class="info-item full">
                 <div class="info-label">Ngành</div>
-                <div class="info-value">Công nghệ thông tin</div>
+                <div class="info-value">{{ $student->major ?? "—" }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Lớp</div>
-                <div class="info-value">22A1</div>
+                <div class="info-value">{{ $student->classname ?? "—" }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Khóa học</div>
-                <div class="info-value">K67 (2022–2026)</div>
+                <div class="info-value">{{ $student->academic_year ?? "—" }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Bậc đào tạo</div>
-                <div class="info-value">Đại học</div>
+                <div class="info-value">{{ $student->education_level ?? "—" }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Loại hình</div>
-                <div class="info-value">Chính quy</div>
+                <div class="info-value">{{ $student->training_type ?? "—" }}</div>
               </div>
 
             </div>
@@ -844,7 +856,7 @@
 
             <div class="program-field">
               <div class="program-label">Trạng thái hồ sơ</div>
-              <div class="program-value">Đang theo học</div>
+              <div class="program-value">{{ $student->status ?? "—" }}</div>
             </div>
 
             <div class="readonly-note">
@@ -859,8 +871,29 @@
 
       </section>
 
+      <dialog id="contact-dialog" aria-labelledby="contact-title">
+        <form method="POST" action="{{ route('sinhvien.hoso.update') }}" class="contact-list">
+          @csrf
+          <h2 id="contact-title">Chỉnh sửa thông tin liên hệ</h2>
+          @if (session('error')) <p role="alert">{{ session('error') }}</p> @endif
+          <label>Email <input type="email" name="email" maxlength="255" value="{{ old('email', $user->email) }}" required></label>
+          @error('email') <p role="alert">{{ $message }}</p> @enderror
+          <label>Số điện thoại <input type="tel" name="phone" maxlength="20" value="{{ old('phone', $user->phone) }}"></label>
+          @error('phone') <p role="alert">{{ $message }}</p> @enderror
+          <label>Địa chỉ <input name="address" maxlength="255" value="{{ old('address', $user->address) }}"></label>
+          @error('address') <p role="alert">{{ $message }}</p> @enderror
+          <div>
+            <button type="button" class="small-edit" onclick="this.closest('dialog').close()">Hủy</button>
+            <button type="submit" class="small-edit">Lưu thông tin</button>
+          </div>
+        </form>
+      </dialog>
+      @if ($errors->any() || session('error'))
+        <script>document.getElementById('contact-dialog').showModal();</script>
+      @endif
     </main>
   </div>
 
+  @include('sinhvien.dialogs')
 </body>
 </html>

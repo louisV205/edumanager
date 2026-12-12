@@ -1,0 +1,99 @@
+body.student-portal { min-width: 0; }
+.student-action {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 36px;
+    padding: 8px 12px;
+    border: 1px solid #d9e1e8;
+    border-radius: 8px;
+    background: #fff;
+    color: #245b8f;
+    font: 600 12px/1.2 "Be Vietnam Pro", Arial, sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.student-action.primary { background: #245b8f; border-color: #245b8f; color: #fff; }
+.student-action:disabled { opacity: .55; cursor: default; }
+.student-portal :is(a, button, input, select):focus-visible { outline: 2px solid #245b8f; outline-offset: 3px; }
+.student-portal .top-actions .profile { text-decoration: none; }
+.student-dialog {
+    width: min(560px, calc(100% - 32px));
+    padding: 26px 28px;
+    border: 1px solid #edf1f4;
+    border-radius: 12px;
+    color: #17324d;
+}
+.student-dialog::backdrop { background: rgb(0 0 0 / 40%); }
+.student-dialog-heading, .student-dialog-actions { display: flex; align-items: center; gap: 12px; }
+.student-dialog-heading { justify-content: space-between; }
+.student-dialog-heading h2 { margin: 0; font-size: 22px; line-height: 1.35; }
+.student-dialog p { color: #5b6673; }
+.student-dialog-actions { justify-content: flex-end; margin-top: 42px; }
+.student-dialog-details:not([hidden]) { display: grid; gap: 6px; margin-top: 22px; }
+.student-dialog-details strong { font-size: 18px; }
+.student-dialog-details span { color: #5b6673; white-space: pre-line; }
+.student-drawer {
+    position: fixed;
+    inset: 0 0 0 auto;
+    height: 100dvh;
+    max-height: none;
+    width: min(420px, 100%);
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+}
+.student-drawer[open] { display: flex; flex-direction: column; }
+.student-drawer .course-code { color: #245b8f; font-weight: 600; margin: 26px 0 6px; }
+.student-drawer h3 { margin: 4px 0 16px; font-size: 22px; }
+.student-drawer dl { margin: 0 0 24px; }
+.student-drawer dt { color: #5b6673; margin-top: 20px; }
+.student-drawer dd { margin: 3px 0 0; font-weight: 600; }
+.student-drawer > button { margin-top: auto; }
+.student-class-button.class-block { font: inherit; display: block; text-align: left; width: 100%; border: 0; border-left: 3px solid #245b8f; color: inherit; cursor: pointer; }
+.student-class-button span { display: block; }
+.student-credit-limit { color: #d5e7f2; margin-top: 12px; font-size: 12px; }
+.summary-top progress { width: 100%; height: 7px; accent-color: #55c2b5; }
+.student-notice-search { display: flex; align-items: center; gap: 8px; }
+.student-notice-search .search { flex: 1; margin: 0; min-width: 0; }
+.student-notice-search input { min-width: 0; }
+
+@media (max-width: 1150px) {
+    .student-portal .topbar { padding-inline: 20px; }
+    .student-portal main { padding-inline: 22px; }
+    .student-portal .sidebar { width: 188px; flex-basis: 188px; }
+    .student-portal :is(.dashboard-grid, .content-grid, .content-columns, .notice-layout) { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .student-portal :is(.main-column, .side-column, .left-column, .right-column, .detail-panel) { width: 100%; min-width: 0; }
+    .student-portal :is(.page-heading, .filter-bar, .filter-actions, .week-toolbar, .week-navigation, .toolbar-filters) { flex-wrap: wrap; }
+    .student-portal .calendar-scroll, .student-ket-qua .table-wrap { overflow-x: auto; }
+    .student-portal .calendar-scroll > :is(.week-header, .calendar-row) { min-width: 760px; }
+    .student-ket-qua .table-wrap table { min-width: 690px; }
+    .student-portal .kpi-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+    .student-portal .layout { display: block; }
+    .student-portal .topbar { min-height: 64px; height: auto; gap: 8px; padding: 12px; flex-wrap: wrap; }
+    .student-portal .top-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-start; }
+    .student-portal .top-actions .profile-name { display: none; }
+    .student-portal .sidebar { width: 100%; padding: 6px 12px; border-right: 0; border-bottom: 1px solid #d9e1e8; }
+    .student-portal .sidebar .nav { display: flex; gap: 4px; overflow-x: auto; }
+    .student-portal .sidebar .nav a { flex: 0 0 auto; padding-inline: 8px; gap: 6px; }
+    .student-portal .sidebar :is(.side-label, .sidebar-note) { display: none; }
+    .student-portal main { width: 100%; padding: 20px 12px; }
+    .student-portal main h1 { font-size: 25px; }
+    .student-portal :is(.page-heading, .profile-banner, .bottom-grid, .overview) { flex-wrap: wrap; }
+    .student-portal .bottom-grid, .student-portal .overview { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .student-portal .profile-banner { padding: 14px; }
+    .student-portal .student-dialog-actions { margin-top: 22px; }
+}
+
+@media print {
+    @page { size: landscape; margin: 12mm; }
+    .student-portal .layout { display: block; }
+    .student-portal main { width: 100%; padding: 0; }
+    .student-portal :is(.topbar, .sidebar, .week-toolbar, .filter-actions, .breadcrumb, dialog) { display: none; }
+    .student-portal :is(.calendar-scroll, .table-wrap) { overflow: visible; }
+    .student-portal .calendar-scroll > :is(.week-header, .calendar-row), .student-ket-qua .table-wrap table { min-width: 0; }
+    .student-portal .calendar-row, .student-ket-qua tr { break-inside: avoid; }
+}

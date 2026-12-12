@@ -669,28 +669,40 @@
       text-align: right;
       margin: 11px 2px 0;
     }
+    a.nav-button, a.today-button { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+    .calendar-empty { color:#5b6673; padding:14px; }
+    .day-cell .class-block + .class-block { margin-top:5px; }
+    .class-block { height:auto; }
   </style>
+  <link rel="stylesheet" href="{{ asset('css/student-ui.css') }}">
+  <script src="{{ asset('js/student-ui.js') }}" defer></script>
 </head>
 
-<body>
+<body class="student-portal student-thoi-khoa-bieu">
   <div class="app">
 
     <!-- HEADER -->
     <header class="topbar">
-      <a href="/sinhvien/dashboard" class="brand">
+      <a href="{{ route('sinhvien.dashboard') }}" class="brand">
         <span class="brand-mark">E</span>
         EduManager
       </a>
 
       <div class="top-actions">
 
-        <select class="term-select" aria-label="Học kỳ">
-          <option>Học kỳ 1 · 2026–2027</option>
-        </select>
+        <form method="GET" action="{{ route('sinhvien.thoikhoabieu') }}">
+          <select class="term-select" name="semester_id" aria-label="Học kỳ" onchange="this.form.submit()">
+            @forelse ($semesters as $term)
+              <option value="{{ $term->id }}" @selected($semester?->is($term))>{{ $term->semester_name }} · {{ $term->academic_year }}</option>
+            @empty
+              <option>Chưa có học kỳ</option>
+            @endforelse
+          </select>
+        </form>
 
-        <button class="icon-button" aria-label="Trợ giúp">?</button>
 
-        <a href="/sinhvien/thong-bao"
+
+        <a href="{{ route('sinhvien.thongbao') }}"
            class="icon-button notification-button"
            aria-label="Thông báo"
            style="text-decoration:none; cursor:pointer;">
@@ -699,19 +711,19 @@
         </a>
 
         <!-- Nhấn avatar hoặc thông tin để mở hồ sơ -->
-        <a href="/sinhvien/ho-so"
+        <a href="{{ route('sinhvien.hoso') }}"
            class="profile"
            aria-label="Mở hồ sơ cá nhân">
 
-          <div class="avatar">NA</div>
-
-          <div class="profile-name">
-            Nguyễn An
-            <span class="profile-id">Sinh viên · 22A10001</span>
-          </div>
+          <div class="avatar">{{ mb_substr($student->fullname, 0, 1) }}</div>
+          <div class="profile-name">{{ $student->fullname }}<span class="profile-id">Sinh viên · {{ $student->student_code }}</span></div>
 
         </a>
 
+        <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
+          @csrf
+          <button type="submit" class="student-action">Đăng xuất</button>
+        </form>
       </div>
     </header>
 
@@ -724,27 +736,27 @@
 
         <nav class="nav" aria-label="Điều hướng chính">
 
-          <a href="/sinhvien/dashboard">
+          <a href="{{ route('sinhvien.dashboard') }}">
             <span class="nav-icon">⌂</span>
             Dashboard
           </a>
 
-          <a href="/sinhvien/dang-ky">
+          <a href="{{ route('sinhvien.dangky') }}"">
             <span class="nav-icon">▤</span>
             Đăng ký học phần
           </a>
 
-          <a class="active" href="/sinhvien/thoi-khoa-bieu">
+          <a class="active" href="{{ route('sinhvien.thoikhoabieu') }}" aria-current="page"">
             <span class="nav-icon">▦</span>
             Thời khóa biểu
           </a>
 
-          <a href="/sinhvien/ket-qua">
+          <a href="{{ route('sinhvien.ketqua') }}"">
             <span class="nav-icon">◷</span>
             Kết quả học tập
           </a>
 
-          <a href="/sinhvien/thong-bao">
+          <a href="{{ route('sinhvien.thongbao') }}">
             <span class="nav-icon">◉</span>
             Thông báo
           </a>
@@ -762,432 +774,114 @@
 
       <!-- MAIN CONTENT -->
       <main>
-
-        <div class="breadcrumb">
-          Sinh viên&nbsp; / &nbsp;<b>Thời khóa biểu</b>
-        </div>
-
+        @php $scheduleParams = ['semester_id' => $semester?->id, 'section_id' => $sectionId ?: null]; @endphp
+        <div class="breadcrumb">Sinh viên&nbsp; / &nbsp;<b>Thời khóa biểu</b></div>
         <section class="page-heading">
-
-          <div>
-            <h1>Thời khóa biểu</h1>
-            <p class="subtitle">
-              Theo dõi lịch học cá nhân theo tuần trong học kỳ hiện tại.
-            </p>
-          </div>
-
-          <span class="term-badge">
-            Học kỳ 1 · 2026–2027
-          </span>
-
+          <div><h1>Thời khóa biểu</h1><p class="subtitle">Theo dõi lịch học cá nhân theo tuần trong học kỳ đã chọn.</p></div>
+          <span class="term-badge">{{ $semester ? $semester->semester_name . ' · ' . $semester->academic_year : 'Chưa có học kỳ' }}</span>
         </section>
 
-        <!-- WEEK TOOLBAR -->
         <section class="week-toolbar">
-
           <div class="week-navigation">
-
-            <button class="nav-button" aria-label="Tuần trước">
-              ‹
-            </button>
-
-            <button class="today-button">
-              Hôm nay
-            </button>
-
-            <button class="nav-button" aria-label="Tuần sau">
-              ›
-            </button>
-
-            <span class="week-range">
-              16 – 22 tháng 11, 2026
-            </span>
-
+            <a class="nav-button" href="{{ route('sinhvien.thoikhoabieu', $scheduleParams + ['week' => $weekStart->subWeek()->toDateString()]) }}" aria-label="Tuần trước">‹</a>
+            <a class="today-button" href="{{ route('sinhvien.thoikhoabieu', $scheduleParams + ['week' => $today->toDateString()]) }}">Hôm nay</a>
+            <a class="nav-button" href="{{ route('sinhvien.thoikhoabieu', $scheduleParams + ['week' => $weekStart->addWeek()->toDateString()]) }}" aria-label="Tuần sau">›</a>
+            <span class="week-range">{{ $weekStart->format('d/m/Y') }} – {{ $weekEnd->format('d/m/Y') }}</span>
           </div>
-
-          <div class="toolbar-filters">
-
-            <select class="filter-select" aria-label="Lọc học phần">
-              <option>Tất cả học phần</option>
-              <option>WEB302.01 · Lập trình Web</option>
-              <option>DBI202.02 · Cơ sở dữ liệu</option>
-              <option>UXD201.01 · Thiết kế giao diện</option>
-              <option>ENG301.03 · Tiếng Anh chuyên ngành</option>
+          <form class="toolbar-filters" method="GET" action="{{ route('sinhvien.thoikhoabieu') }}">
+            <input type="hidden" name="semester_id" value="{{ $semester?->id }}">
+            <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
+            <select class="filter-select" name="section_id" aria-label="Lọc học phần" onchange="this.form.submit()">
+              <option value="">Tất cả học phần</option>
+              @foreach ($registered as $section)
+                <option value="{{ $section->id }}" @selected($sectionId === $section->id)>{{ $section->section_code }} · {{ $section->course?->course_name }}</option>
+              @endforeach
             </select>
-
-            <button class="outline-button">
-              ↓&nbsp; Xuất lịch
-            </button>
-
-          </div>
-
+            <button type="button" class="student-action" data-student-print @disabled(!$events)>↓ Xuất lịch</button>
+          </form>
         </section>
 
-        <!-- ĐÃ BỎ WEEK SUMMARY THEO YÊU CẦU -->
-
-        <!-- WEEKLY CALENDAR -->
         <section class="calendar-card">
-
           <div class="calendar-heading">
-
-            <div>
-              <div class="calendar-title">
-                Lịch học trong tuần
-              </div>
-
-              <div class="calendar-subtitle">
-                Thứ Hai, 16/11 – Chủ Nhật, 22/11/2026
-              </div>
-            </div>
-
+            <div><div class="calendar-title">Lịch học trong tuần</div><div class="calendar-subtitle">Thứ Hai, {{ $weekStart->format('d/m') }} – Chủ Nhật, {{ $weekEnd->format('d/m/Y') }}</div></div>
             <div class="calendar-legend">
-
-              <span class="legend-item">
-                <i class="legend-swatch"></i>
-                Lịch học
-              </span>
-
-              <span class="legend-item">
-                <i class="legend-swatch today"></i>
-                Hôm nay
-              </span>
-
+              <span class="legend-item"><i class="legend-swatch"></i>Lịch học</span>
+              <span class="legend-item"><i class="legend-swatch today"></i>Hôm nay</span>
             </div>
-
           </div>
-
           <div class="calendar-scroll">
-
-            <!-- DAY HEADER -->
             <div class="week-header">
-
-              <div class="time-heading">
-                Giờ học
-              </div>
-
-              <div class="day-heading">
-                <span>Thứ Hai</span>
-                <span class="day-number">16</span>
-              </div>
-
-              <div class="day-heading">
-                <span>Thứ Ba</span>
-                <span class="day-number">17</span>
-              </div>
-
-              <div class="day-heading">
-                <span>Thứ Tư</span>
-                <span class="day-number">18</span>
-              </div>
-
-              <div class="day-heading">
-                <span>Thứ Năm</span>
-                <span class="day-number">19</span>
-              </div>
-
-              <div class="day-heading today">
-                <span>Thứ Sáu</span>
-                <span class="day-number">20</span>
-              </div>
-
-              <div class="day-heading">
-                <span>Thứ Bảy</span>
-                <span class="day-number">21</span>
-              </div>
-
-              <div class="day-heading">
-                <span>Chủ Nhật</span>
-                <span class="day-number">22</span>
-              </div>
-
-            </div>
-
-            <!-- 07:00 - 09:30 -->
-            <div class="calendar-row">
-
-              <div class="time-label">
-                07:00<br />09:30
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-
-                <div class="class-block">
-
-                  <div class="block-name">
-                    Lập trình Web
-                  </div>
-
-                  <div class="block-code">
-                    WEB302.01
-                  </div>
-
-                  <div class="block-detail">
-                    Nguyễn Minh Anh<br />
-                    Phòng A203
-                  </div>
-
+              <div class="time-heading">Giờ học</div>
+              @foreach ($days as $day)
+                <div @class(['day-heading', 'today' => $day['date']->isSameDay($today)])>
+                  <span>{{ $day['label'] }}</span>
+                  <span class="day-number">{{ $day['date']->day }}</span>
                 </div>
-
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell today">
-
-                <div class="class-block teal">
-
-                  <div class="block-name">
-                    Tiếng Anh chuyên ngành
-                  </div>
-
-                  <div class="block-code">
-                    ENG301.03
-                  </div>
-
-                  <div class="block-detail">
-                    Phạm Ngọc Linh<br />
-                    Phòng A104
-                  </div>
-
-                </div>
-
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
+              @endforeach
             </div>
-
-            <!-- 09:45 - 12:15 -->
-            <div class="calendar-row">
-
-              <div class="time-label">
-                09:45<br />12:15
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-
-                <div class="class-block teal">
-
-                  <div class="block-name">
-                    Cơ sở dữ liệu
+            @forelse ($slots as $time => $daySlots)
+              <div class="calendar-row">
+                <div class="time-label">{{ $time }}</div>
+                @foreach ($days as $dayNumber => $day)
+                  <div @class(['day-cell', 'today' => $day['date']->isSameDay($today)])>
+                    @forelse ($daySlots[$dayNumber] ?? [] as $event)
+                      <button type="button" class="class-block student-class-button" data-student-details
+                              data-course="{{ $event['section']->course?->course_name }}"
+                              data-code="{{ $event['section']->section_code }}"
+                              data-lecturer="{{ $event['section']->lecturer?->fullname ?? 'Chưa phân công' }}"
+                              data-room="{{ $event['slot']->room }}"
+                              data-schedule="{{ $day['label'] }} · {{ $day['date']->format('d/m/Y') }} · {{ $time }}"
+                              data-credits="{{ $event['section']->course?->credits ?? 0 }} tín chỉ">
+                        <span class="block-name">{{ $event['section']->course?->course_name }}</span>
+                        <span class="block-code">{{ $event['section']->section_code }}</span>
+                        <span class="block-detail">{{ $event['section']->lecturer?->fullname ?? 'Chưa phân công' }}<br>{{ $event['slot']->room }}</span>
+                      </button>
+                    @empty
+                      <div class="empty-slot">—</div>
+                    @endforelse
                   </div>
-
-                  <div class="block-code">
-                    DBI202.02
-                  </div>
-
-                  <div class="block-detail">
-                    Trần Thu Hà<br />
-                    Phòng B105
-                  </div>
-
-                </div>
-
+                @endforeach
               </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell today">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-            </div>
-
-            <!-- 13:00 - 15:30 -->
-            <div class="calendar-row">
-
-              <div class="time-label">
-                13:00<br />15:30
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-
-                <div class="class-block gold">
-
-                  <div class="block-name">
-                    Thiết kế giao diện
-                  </div>
-
-                  <div class="block-code">
-                    UXD201.01
-                  </div>
-
-                  <div class="block-detail">
-                    Lê Hoàng Nam<br />
-                    Phòng C302
-                  </div>
-
-                </div>
-
-              </div>
-
-              <div class="day-cell today">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-              <div class="day-cell">
-                <div class="empty-slot">—</div>
-              </div>
-
-            </div>
-
+            @empty
+              <p class="calendar-empty">Không có lịch học trong tuần này.</p>
+            @endforelse
           </div>
         </section>
 
-        <!-- BOTTOM INFORMATION -->
         <section class="bottom-grid">
-
-          <!-- WEEK OVERVIEW -->
           <div class="bottom-card">
-
-            <div class="bottom-title">
-              Tổng quan tuần
-            </div>
-
-            <div class="bottom-subtitle">
-              Khối lượng học tập đã đăng ký
-            </div>
-
+            <div class="bottom-title">Tổng quan tuần</div>
             <div class="lesson-summary">
-
-              <span class="summary-icon">
-                ▦
-              </span>
-
-              <div>
-                <div class="summary-value">
-                  4 buổi học
-                </div>
-
-                <div class="summary-label">
-                  11 tín chỉ · 4 học phần
+              <span class="summary-icon" aria-hidden="true">▦</span>
+              <div><div class="summary-value">{{ count($events) }} buổi học</div><div class="summary-label">{{ $creditTotal }} tín chỉ · {{ $classes->count() }} lớp học phần</div></div>
+            </div>
+          </div>
+          <div class="bottom-card">
+            <div class="bottom-title">Buổi học tiếp theo trong tuần</div>
+            @if ($nextClass)
+              <div class="bottom-subtitle">{{ $nextClass['start']->format('d/m/Y') }}</div>
+              <div class="next-class">
+                <span class="next-time">{{ $nextClass['start']->format('H:i') }}</span>
+                <div>
+                  <div class="next-name">{{ $nextClass['section']->course?->course_name }} · {{ $nextClass['section']->section_code }}</div>
+                  <div class="next-detail">{{ $nextClass['slot']->room }}</div>
                 </div>
               </div>
-
-            </div>
-
+            @else
+              <div class="bottom-subtitle">Không có buổi học tiếp theo trong tuần này.</div>
+            @endif
           </div>
-
-          <!-- NEXT CLASS -->
           <div class="bottom-card">
-
-            <div class="bottom-title">
-              Buổi học tiếp theo
-            </div>
-
-            <div class="bottom-subtitle">
-              Thứ Sáu, ngày 20/11/2026
-            </div>
-
-            <div class="next-class">
-
-              <span class="next-time">
-                07:00
-              </span>
-
-              <div>
-
-                <div class="next-name">
-                  Tiếng Anh chuyên ngành · ENG301.03
-                </div>
-
-                <div class="next-detail">
-                  Phạm Ngọc Linh · Phòng A104 · 2 tín chỉ
-                </div>
-
-              </div>
-
-            </div>
-
-          </div>
-
-          <!-- FREE DAYS -->
-          <div class="bottom-card">
-
-            <div class="bottom-title">
-              Ngày không có lịch
-            </div>
-
-            <div class="bottom-subtitle">
-              Bạn có thể dùng thời gian trống để ôn tập
-            </div>
-
+            <div class="bottom-title">Ngày không có lịch</div>
             <div class="lesson-summary">
-
-              <span class="summary-icon">
-                ✓
-              </span>
-
-              <div>
-
-                <div class="summary-value">
-                  3 ngày
-                </div>
-
-                <div class="summary-label">
-                  Thứ Hai · Thứ Bảy · Chủ Nhật
-                </div>
-
-              </div>
-
+              <span class="summary-icon" aria-hidden="true">✓</span>
+              <div><div class="summary-value">{{ count($freeDays) }} ngày</div><div class="summary-label">{{ implode(' · ', array_column($freeDays, 'label')) }}</div></div>
             </div>
-
           </div>
-
         </section>
-
       </main>
     </div>
   </div>
+  @include('sinhvien.dialogs')
 </body>
 </html>

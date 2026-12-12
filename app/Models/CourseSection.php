@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class CourseSection extends Model
 {
+    public const GRADES_PUBLISHED = 'Đã công bố';
+
     protected $fillable = [
         'course_id',
         'semester_id',

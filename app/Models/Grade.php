@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Grade extends Model
@@ -28,6 +29,12 @@ class Grade extends Model
         'gpa_score' => 'float',
         'is_locked' => 'boolean',
     ];
+
+    public function scopeComplete(Builder $query): Builder
+    {
+        return $query->whereNotNull('attendance_score')->whereNotNull('midterm_score')
+            ->whereNotNull('final_exam_score')->whereNotNull('final_score');
+    }
 
     public function student()
     {
