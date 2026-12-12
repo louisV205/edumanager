@@ -53,7 +53,7 @@
             <a class="{{ request()->is('admin/nguoi-dung*') ? 'active' : '' }}" href="javascript:void(0)" title="Người dùng">
               <span class="nav-icon">♙</span>Người dùng
             </a>
-            <a class="{{ request()->is('admin/ho-so*') ? 'active' : '' }}" href="{{ route('admin.hoso') }}">
+            <a class="{{ request()->is('admin/ho-so*') ? 'active' : '' }}" href="{{ url('/admin/ho-so') }}">
               <span class="nav-icon">▣</span>Hồ sơ
             </a>
             <a class="{{ request()->is('admin/mon-hoc*') ? 'active' : '' }}" href="javascript:void(0)" title="Môn học">
