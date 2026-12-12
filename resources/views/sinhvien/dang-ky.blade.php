@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-width: 1440px; background: #f4f7fa; color: #1f2937; font-family: "Be Vietnam Pro", Arial, sans-serif; font-size: 14px; line-height: 1.55; }
+    body { margin: 0; background: #f4f7fa; color: #1f2937; font-family: "Be Vietnam Pro", Arial, sans-serif; font-size: 14px; line-height: 1.55; }
     button, input, select { font: inherit; }
     button { cursor: pointer; }
     .app { min-height: 100vh; }
@@ -273,6 +273,9 @@
                 <div class="eyebrow">Tóm tắt đăng ký</div>
                 <h2>{{ $semester ? $semester->semester_name . ' · ' . $semester->academic_year : 'Chưa có học kỳ' }}</h2>
                 <div class="credit-total"><strong>{{ $creditTotal }}</strong><span>tín chỉ đã đăng ký</span></div>
+                @if ($period?->min_credits > 0)
+                  <div class="student-credit-limit">Mục tiêu tối thiểu: {{ $period->min_credits }} tín chỉ</div>
+                @endif
                 @if ($period?->max_credits > 0)
                   <div class="student-credit-limit">Giới hạn đợt: {{ $period->max_credits }} tín chỉ</div>
                   <progress aria-label="Tín chỉ đã đăng ký so với giới hạn đợt" value="{{ $creditTotal }}" max="{{ $period->max_credits }}"></progress>

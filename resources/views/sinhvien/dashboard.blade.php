@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-width: 1440px; background: #f4f7fa; color: #1f2937; font-family: "Be Vietnam Pro", Arial, sans-serif; font-size: 14px; line-height: 1.55; }
+    body { margin: 0; background: #f4f7fa; color: #1f2937; font-family: "Be Vietnam Pro", Arial, sans-serif; font-size: 14px; line-height: 1.55; }
     button, input, select { font: inherit; }
     button { cursor: pointer; }
     .app { min-height: 100vh; }
@@ -224,11 +224,6 @@
             <div class="kpi-top"><span class="kpi-label">Học phần học kỳ này</span><span class="kpi-icon gold">▤</span></div>
             <div class="kpi-value">{{ $sections->count() }}<span class="kpi-unit"> học phần</span></div>
             <div class="kpi-foot">Tổng cộng {{ $creditTotal }} tín chỉ</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">Tình trạng học phí</span><span class="kpi-icon red">₫</span></div>
-            <div class="kpi-value">—</div>
-            <div class="kpi-foot">Chưa có dữ liệu học phí</div>
           </div>
         </section>
 

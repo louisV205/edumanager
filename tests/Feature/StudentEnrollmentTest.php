@@ -173,6 +173,77 @@ class StudentEnrollmentTest extends TestCase
         $this->postJson(route('sinhvien.dangky.store', $target))->assertOk();
     }
 
+    public function test_admin_open_period_applies_its_credit_limit_and_end_time_to_student_enrollment(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $student = User::where('username', '22A10002')->firstOrFail();
+        $section = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $secondSection = CourseSection::where('section_code', 'DBI202.02')->firstOrFail();
+        $registration = route('sinhvien.dangky.store', $section);
+        $cancellation = route('sinhvien.dangky.destroy', $section);
+        $this->travelTo(Carbon::parse('2026-12-12 07:59:59', 'Asia/Ho_Chi_Minh'));
+
+        $this->actingAs($admin)->patchJson(route('admin.periods.gate'), ['is_open' => false])->assertOk();
+        $periodId = $this->postJson(route('admin.periods.store'), [
+            'period_name' => 'Đợt kiểm thử liên thông',
+            'semester_id' => $section->semester_id,
+            'start_date' => '2026-12-12T08:00',
+            'end_date' => '2026-12-12T18:00',
+            'status' => RegistrationPeriod::OPEN,
+            'min_credits' => 1,
+            'max_credits' => $section->course->credits,
+        ])->assertCreated()->assertJsonPath('data.availability', 'Chưa mở')->json('data.id');
+        $this->actingAs($student)->postJson($registration)->assertUnprocessable();
+
+        $this->travelTo(Carbon::parse('2026-12-12 08:00:00', 'Asia/Ho_Chi_Minh'));
+        $this->postJson($registration)->assertUnprocessable();
+        $periodUrl = route('admin.periods.show', $periodId);
+        $this->actingAs($admin)->getJson($periodUrl)->assertJsonPath('data.availability', 'Cổng đang đóng');
+        $this->patchJson(route('admin.periods.gate'), ['is_open' => true])->assertOk();
+        $this->getJson($periodUrl)->assertJsonPath('data.availability', 'Đang nhận đăng ký')
+            ->assertJsonPath('data.accepting_registrations', true);
+
+        $this->actingAs($student)->get(route('sinhvien.dangky'))->assertOk()->assertSee('Mục tiêu tối thiểu: 1 tín chỉ');
+        $this->postJson($registration)->assertOk();
+        $this->assertDatabaseHas('enrollments', [
+            'student_id' => $student->student->id, 'section_id' => $section->id, 'registration_period_id' => $periodId,
+        ]);
+        $this->postJson(route('sinhvien.dangky.store', $secondSection))->assertUnprocessable()
+            ->assertJsonPath('errors.hoc_phan.0', "Đăng ký sẽ vượt quá {$section->course->credits} tín chỉ.");
+        $this->deleteJson($cancellation)->assertOk();
+        $this->postJson($registration)->assertOk();
+
+        $this->travelTo(Carbon::parse('2026-12-12 18:00:00', 'Asia/Ho_Chi_Minh'));
+        $this->actingAs($admin)->getJson($periodUrl)->assertJsonPath('data.availability', 'Hết hạn')
+            ->assertJsonPath('data.accepting_registrations', false);
+        $this->actingAs($student)->deleteJson($cancellation)->assertUnprocessable();
+        $this->assertDatabaseHas('enrollments', [
+            'student_id' => $student->student->id, 'section_id' => $section->id, 'status' => Enrollment::REGISTERED,
+        ]);
+    }
+
+    public function test_stopping_a_course_hides_it_and_blocks_new_enrollments_but_keeps_existing_ones(): void
+    {
+        $student = User::where('username', '22A10002')->firstOrFail();
+        $existingStudent = User::where('username', '22A10001')->firstOrFail();
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $section = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $course = $section->course;
+        $values = $course->only(['course_code', 'course_name', 'credits', 'course_type', 'department']);
+        $this->actingAs($admin)->patchJson(route('admin.courses.update', $course), $values + ['status' => 'Ngừng sử dụng'])
+            ->assertOk();
+
+        $this->actingAs($student)->get(route('sinhvien.dangky', ['q' => $section->section_code]))->assertOk()
+            ->assertViewHas('sections', fn ($sections) => $sections->isEmpty());
+        $this->postJson(route('sinhvien.dangky.store', $section))->assertUnprocessable()
+            ->assertJsonPath('errors.hoc_phan.0', 'Môn học này đã ngừng sử dụng.');
+        $this->assertDatabaseMissing('enrollments', ['student_id' => $student->student->id, 'section_id' => $section->id]);
+
+        $this->actingAs($existingStudent)->get(route('sinhvien.thoikhoabieu', ['week' => '2026-11-16']))->assertOk()
+            ->assertSee($section->section_code);
+        $this->deleteJson(route('sinhvien.dangky.destroy', $section))->assertOk();
+    }
+
     public function test_failure_while_updating_the_section_rolls_back_the_registration(): void
     {
         $student = User::where('username', '22A10002')->firstOrFail();

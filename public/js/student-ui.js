@@ -83,6 +83,3 @@ document.querySelectorAll('.student-dialog').forEach((dialog) => {
         }
     });
 });
-document.querySelectorAll('[data-student-print]').forEach((button) => {
-    button.addEventListener('click', () => window.print());
-});

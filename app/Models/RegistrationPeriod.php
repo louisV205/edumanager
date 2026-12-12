@@ -11,6 +11,8 @@ class RegistrationPeriod extends Model
     public const OPEN = 'Đang mở';
 
     public const STATUSES = ['Chưa mở', self::OPEN, 'Đã đóng'];
+    public const DEFAULT_MIN_CREDITS = 12;
+    public const DEFAULT_MAX_CREDITS = 30;
 
     protected $fillable = [
         'semester_id',
@@ -56,15 +58,21 @@ class RegistrationPeriod extends Model
 
     public function isOpen(?bool $gateOpen = null): bool
     {
-        if (!in_array($this->status, [self::OPEN, 'ĐANG MỞ'], true)) {
-            return false;
-        }
+        return $this->availability($gateOpen) === 'Đang nhận đăng ký';
+    }
 
-        // CSDL lưu lịch theo giờ Việt Nam, giống với dữ liệu đợt đăng ký trước đây.
+    public function availability(?bool $gateOpen = null): string
+    {
+        // Các mốc trong CSDL là giờ Việt Nam.
         $now = now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s');
 
-        return $now >= $this->start_date->format('Y-m-d H:i:s')
-            && $now < $this->end_date->format('Y-m-d H:i:s')
-            && ($gateOpen ?? self::gateIsOpen());
+        return match (true) {
+            $this->status === 'Đã đóng' => 'Đã đóng',
+            $now >= $this->end_date->format('Y-m-d H:i:s') => 'Hết hạn',
+            !in_array($this->status, [self::OPEN, 'ĐANG MỞ'], true),
+            $now < $this->start_date->format('Y-m-d H:i:s') => 'Chưa mở',
+            !($gateOpen ?? self::gateIsOpen()) => 'Cổng đang đóng',
+            default => 'Đang nhận đăng ký',
+        };
     }
 }

@@ -11,6 +11,7 @@ body.student-portal { min-width: 0; }
     color: #245b8f;
     font: 600 12px/1.2 "Be Vietnam Pro", Arial, sans-serif;
     white-space: nowrap;
+    text-decoration: none;
     cursor: pointer;
 }
 .student-action.primary { background: #245b8f; border-color: #245b8f; color: #fff; }
@@ -77,15 +78,25 @@ body.student-portal { min-width: 0; }
     .student-portal .top-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-start; }
     .student-portal .top-actions .profile-name { display: none; }
     .student-portal .sidebar { width: 100%; padding: 6px 12px; border-right: 0; border-bottom: 1px solid #d9e1e8; }
-    .student-portal .sidebar .nav { display: flex; gap: 4px; overflow-x: auto; }
+    .student-portal .sidebar .nav { display: flex; flex-direction: row; gap: 4px; overflow-x: auto; }
     .student-portal .sidebar .nav a { flex: 0 0 auto; padding-inline: 8px; gap: 6px; }
     .student-portal .sidebar :is(.side-label, .sidebar-note) { display: none; }
-    .student-portal main { width: 100%; padding: 20px 12px; }
+    .student-portal main { width: 100%; min-width: 0; padding: 20px 12px; }
+    .student-portal :is(.filter-control, .filter-select, .search-wrap, .search-box, .filter-actions) { min-width: 0; max-width: 100%; }
+    .student-portal :is(.profile-banner, .week-toolbar, .calendar-heading, .list-panel, .details-panel) { min-width: 0; }
+    .student-portal :is(.info-value, .contact-value, .student-name) { overflow-wrap: anywhere; }
+    .student-portal .info-grid { grid-template-columns: minmax(0, 1fr); }
+    .student-portal .table-wrap { max-width: 100%; overflow-x: auto; }
+    .student-portal .student-dialog-actions { flex-wrap: wrap; }
     .student-portal main h1 { font-size: 25px; }
     .student-portal :is(.page-heading, .profile-banner, .bottom-grid, .overview) { flex-wrap: wrap; }
     .student-portal .bottom-grid, .student-portal .overview { display: grid; grid-template-columns: minmax(0, 1fr); }
     .student-portal .profile-banner { padding: 14px; }
     .student-portal .student-dialog-actions { margin-top: 22px; }
+}
+
+@media (max-width: 480px) {
+    .student-portal .kpi-row { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media print {

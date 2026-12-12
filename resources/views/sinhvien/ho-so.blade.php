@@ -15,7 +15,6 @@
 
     body {
       margin: 0;
-      min-width: 1440px;
       background: #f4f7fa;
       color: #1f2937;
       font: 14px/1.5 "Be Vietnam Pro", Arial, sans-serif;

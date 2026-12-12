@@ -9,6 +9,7 @@ use App\Models\Enrollment;
 use App\Models\RegistrationPeriod;
 use App\Models\Semester;
 use App\Models\Student;
+use App\Services\CsvDownload;
 use App\Services\DangKyHocPhanService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use PDOException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class HocPhanController extends Controller
 {
@@ -23,7 +25,7 @@ class HocPhanController extends Controller
     {
         $student = $request->user()->student;
         [$semesters, $semester] = $this->hocKy($request);
-        $query = CourseSection::where('semester_id', $semester?->id)->where('status', 'Đang mở');
+        $query = CourseSection::where('semester_id', $semester?->id)->openForRegistration();
         $keyword = $request->string('q')->trim()->limit(100, '')->toString();
         $department = $request->string('department')->toString();
         $credits = $request->integer('credits');
@@ -50,7 +52,7 @@ class HocPhanController extends Controller
         $registeredIds = $registered->modelKeys();
         $creditTotal = $registered->sum(fn (CourseSection $section) => $section->course?->credits ?? 0);
         $period = RegistrationPeriod::where('semester_id', $semester?->id)->currentlyOpen()->orderBy('end_date')->orderBy('id')->first();
-        $courseOptions = Course::whereHas('sections', fn ($sections) => $sections
+        $courseOptions = Course::where('status', Course::ACTIVE)->whereHas('sections', fn ($sections) => $sections
             ->where('semester_id', $semester?->id)->where('status', 'Đang mở'))->get(['department', 'credits']);
         $departments = $courseOptions->pluck('department')->filter()->unique()->sort();
         $creditOptions = $courseOptions->pluck('credits')->filter()->unique()->sort();
@@ -97,7 +99,7 @@ class HocPhanController extends Controller
         return $this->phanHoi($request, $section, 'Đã hủy đăng ký lớp ' . $section->section_code . '.');
     }
 
-    public function schedule(Request $request): View
+    public function schedule(Request $request): View|StreamedResponse
     {
         $student = $request->user()->student;
         [$semesters, $semester] = $this->hocKy($request);
@@ -136,7 +138,18 @@ class HocPhanController extends Controller
             }
         }
         ksort($slots);
-        $nextClass = collect($events)->filter(fn (array $event) => $event['start']->isFuture())->sortBy('start')->first();
+        $orderedEvents = collect($events)->sortBy('start');
+        if ($request->query('export') === 'csv') {
+            return CsvDownload::make('thoi-khoa-bieu-'.$weekStart->toDateString().'.csv', [
+                'Ngày', 'Bắt đầu', 'Kết thúc', 'Mã lớp', 'Môn học', 'Phòng', 'Giảng viên',
+            ], $orderedEvents->map(fn (array $event) => [
+                $event['start']->toDateString(), $event['start']->format('H:i'),
+                $event['start']->setTimeFromTimeString($event['slot']->end_time)->format('H:i'),
+                $event['section']->section_code, $event['section']->course?->course_name,
+                $event['slot']->room, $event['section']->lecturer?->fullname,
+            ]));
+        }
+        $nextClass = $orderedEvents->first(fn (array $event) => $event['start']->isFuture());
         $activeDays = collect($events)->pluck('slot.day_of_week')->map(fn ($day) => (int) $day)->unique()->all();
         $freeDays = array_diff_key($days, array_flip($activeDays));
         $creditTotal = $classes->sum(fn (CourseSection $section) => $section->course?->credits ?? 0);

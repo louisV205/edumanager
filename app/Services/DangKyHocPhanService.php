@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Course;
 use App\Models\CourseSection;
 use App\Models\Enrollment;
 use App\Models\RegistrationPeriod;
@@ -21,6 +22,11 @@ class DangKyHocPhanService
 
             if ($section->status !== 'Đang mở') {
                 throw ValidationException::withMessages(['hoc_phan' => 'Lớp học phần này chưa mở đăng ký.']);
+            }
+
+            $course = $section->course()->sharedLock()->firstOrFail();
+            if ($course->status !== Course::ACTIVE) {
+                throw ValidationException::withMessages(['hoc_phan' => 'Môn học này đã ngừng sử dụng.']);
             }
 
             $enrollment = $student->enrollments()->firstOrNew(['section_id' => $section->id]);
@@ -43,7 +49,7 @@ class DangKyHocPhanService
             }
 
             $credits = $classes->sum(fn (CourseSection $registered) => $registered->course->credits);
-            if ($period->max_credits > 0 && $credits + $section->course->credits > $period->max_credits) {
+            if ($period->max_credits > 0 && $credits + $course->credits > $period->max_credits) {
                 throw ValidationException::withMessages(['hoc_phan' => "Đăng ký sẽ vượt quá {$period->max_credits} tín chỉ."]);
             }
 

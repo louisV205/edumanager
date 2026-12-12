@@ -6,6 +6,7 @@ use App\Models\CourseSection;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use PDOException;
 use Tests\TestCase;
@@ -40,7 +41,7 @@ class StudentPortalTest extends TestCase
         $this->actingAs($unlinked)->get($url)->assertForbidden();
 
         $this->actingAs($this->student('22A10002'))->get($url)->assertOk()->assertSee('Lê Minh Tú')
-            ->assertDontSee('Nguyễn An')->assertSee('Chưa có dữ liệu học phí');
+            ->assertDontSee($this->student()->student->fullname)->assertDontSee('Tình trạng học phí');
     }
 
     public function test_student_can_update_only_own_contact_fields_with_validation(): void
@@ -65,7 +66,7 @@ class StudentPortalTest extends TestCase
 
         $this->assertDatabaseHas('users', ['id' => $student->id, 'email' => 'sinhvien@example.com', 'role' => 'sinh_vien']);
         $this->assertDatabaseHas('users', ['id' => $other->id, 'email' => $other->email]);
-        $this->get($profile)->assertOk()->assertSee('0901100200')->assertSee('Nguyễn An')->assertDontSee('Không đổi');
+        $this->get($profile)->assertOk()->assertSee('0901100200')->assertSee($student->student->fullname)->assertDontSee('Không đổi');
     }
 
     public function test_failed_profile_save_keeps_the_old_contact_and_shows_an_error(): void
@@ -100,6 +101,47 @@ class StudentPortalTest extends TestCase
 
         $grade->update(['final_exam_score' => null]);
         $this->actingAs($student)->get($url)->assertOk()->assertDontSee('8,80');
+    }
+
+    public function test_student_downloads_only_own_published_grades_and_filtered_weekly_schedule(): void
+    {
+        $student = $this->student();
+        $section = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $section->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        $section->course->update(['course_name' => '=Tên kiểm thử']);
+        $request = ['semester_id' => $section->semester_id, 'export' => 'csv'];
+        $url = route('sinhvien.ketqua', $request + ['q' => $section->section_code]);
+
+        $grades = $this->actingAs($student)->get($url)->assertOk()->assertDownload('bang-diem.csv');
+        $this->assertStringContainsString($section->section_code, $grades->streamedContent());
+        $this->assertStringContainsString("'=Tên kiểm thử", $grades->streamedContent());
+        $this->assertStringNotContainsString('DBI202.02', $grades->streamedContent());
+        $other = $this->actingAs($this->student('22A10002'))->get($url)->assertOk();
+        $this->assertStringNotContainsString($section->section_code, $other->streamedContent());
+
+        $section->update(['grade_status' => 'Đang nhập']);
+        $unpublished = $this->actingAs($student)->get($url)->assertOk();
+        $this->assertStringNotContainsString($section->section_code, $unpublished->streamedContent());
+
+        $schedule = $this->get(route('sinhvien.thoikhoabieu', $request + [
+            'week' => '2026-11-16', 'section_id' => $section->id,
+        ]))->assertOk()->assertDownload('thoi-khoa-bieu-2026-11-16.csv');
+        $this->assertStringContainsString('WEB302.01', $schedule->streamedContent());
+        $this->assertStringContainsString('Phòng A203', $schedule->streamedContent());
+        $this->assertStringNotContainsString('DBI202.02', $schedule->streamedContent());
+    }
+
+    public function test_dashboard_includes_next_week_classes_and_excludes_classes_after_term_end(): void
+    {
+        $student = $this->student();
+        $this->actingAs($student);
+        $this->travelTo(Carbon::parse('2026-11-22 21:00', 'Asia/Ho_Chi_Minh'));
+        $this->get(route('sinhvien.dashboard'))->assertOk()
+            ->assertViewHas('events', fn ($events) => $events->isNotEmpty()
+                && $events->every(fn ($event) => $event['start']->toDateString() >= '2026-11-23'));
+
+        $this->travelTo(Carbon::parse('2027-01-16 00:00', 'Asia/Ho_Chi_Minh'));
+        $this->get(route('sinhvien.dashboard'))->assertOk()->assertViewHas('events', fn ($events) => $events->isEmpty());
     }
 
     public function test_student_inbox_filters_recipients_and_keeps_read_state_after_login(): void

@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
   * { box-sizing: border-box; }
-  body { margin: 0; min-width: 1440px; background: #f4f7fa; color: #1f2937; font: 14px/1.5 "Be Vietnam Pro", Arial, sans-serif; }
+  body { margin: 0; background: #f4f7fa; color: #1f2937; font: 14px/1.5 "Be Vietnam Pro", Arial, sans-serif; }
   button, input, select { font: inherit; }
   button { cursor: pointer; }
   .app { min-height: 100vh; }
@@ -157,7 +157,11 @@
             <input type="hidden" name="semester_id" value="{{ $semester?->id }}">
             <label class="search-box"><span aria-hidden="true">⌕</span><input type="search" name="q" value="{{ $query }}" aria-label="Tìm mã hoặc tên học phần" placeholder="Tìm mã hoặc tên học phần"></label>
             <button class="export-button" type="submit">Tìm kiếm</button>
-            <button type="button" class="student-action" data-student-print @disabled($sections->isEmpty())>↓ Xuất bảng điểm</button>
+            @if ($publishedSections->isNotEmpty())
+              <a class="student-action" href="{{ route('sinhvien.ketqua', ['semester_id' => $semester?->id, 'q' => $query, 'export' => 'csv']) }}">Tải bảng điểm CSV</a>
+            @else
+              <button type="button" class="student-action" disabled>Tải bảng điểm CSV</button>
+            @endif
           </form>
         </section>
         <section class="table-wrap">

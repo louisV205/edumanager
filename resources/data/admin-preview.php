@@ -76,7 +76,9 @@ return [
         'fields' => [
             'name' => ['Tên đợt đăng ký'], 'term' => ['Học kỳ', []],
             'start' => ['Thời gian mở', 'datetime-local'], 'end' => ['Thời gian đóng', 'datetime-local'],
-            'status' => ['Trạng thái đợt đăng ký', $periodStates],
+            'status' => ['Trạng thái cấu hình', $periodStates],
+            'minCredits' => ['Mục tiêu tín chỉ tối thiểu', 'number'],
+            'maxCredits' => ['Tín chỉ tối đa (0 = không giới hạn)', 'number'],
         ],
         'filters' => ['term' => [], 'status' => $periodStates],
         'rows' => [],

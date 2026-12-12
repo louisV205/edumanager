@@ -17,7 +17,6 @@
 
     body {
       margin: 0;
-      min-width: 1440px;
       background: #f4f7fa;
       color: #1f2937;
       font-family: "Be Vietnam Pro", Arial, sans-serif;
@@ -797,7 +796,11 @@
                 <option value="{{ $section->id }}" @selected($sectionId === $section->id)>{{ $section->section_code }} · {{ $section->course?->course_name }}</option>
               @endforeach
             </select>
-            <button type="button" class="student-action" data-student-print @disabled(!$events)>↓ Xuất lịch</button>
+            @if ($events)
+              <a class="student-action" href="{{ route('sinhvien.thoikhoabieu', $scheduleParams + ['week' => $weekStart->toDateString(), 'export' => 'csv']) }}">Tải lịch CSV</a>
+            @else
+              <button type="button" class="student-action" disabled>Tải lịch CSV</button>
+            @endif
           </form>
         </section>
 

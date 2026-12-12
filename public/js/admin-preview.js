@@ -20,7 +20,7 @@ for (const selector of termSelectors) {
 
 const preview = window.eduAdminPreview;
 if (preview) {
-    const { screen, catalog, usersApi, profilesApi, coursesApi, periodsApi } = preview;
+    const { screen, catalog, usersApi, profilesApi, coursesApi, periodsApi, periodDefaults } = preview;
     const catalogApi = usersApi || profilesApi || coursesApi || periodsApi;
     const find = (selector) => document.querySelector(selector);
     const filters = [...document.querySelectorAll('[data-filter]')];
@@ -215,7 +215,8 @@ if (preview) {
                 rows = rows.map((period) => ({
                     id: period.id, code: period.code, name: period.period_name, term: period.semester,
                     semesterId: period.semester_id, start: period.start_date, end: period.end_date,
-                    status: period.status, accepting: period.accepting_registrations,
+                    status: period.status, availability: period.availability, accepting: period.accepting_registrations,
+                    minCredits: period.min_credits, maxCredits: period.max_credits,
                 }));
                 if (!gateSaving) {
                     showGateState(result.meta.gate_open);
@@ -269,8 +270,10 @@ if (preview) {
                     person.append(labels);
                     td.append(person);
                 } else if (key === 'status') {
-                    const tone = active.includes(value) ? 'active' : (value === 'Chưa mở' ? 'pending' : 'inactive');
-                    td.append(node('span', value, 'status-badge ' + tone));
+                    const label = periodsApi ? row.availability : value;
+                    const isActive = periodsApi ? row.accepting : active.includes(value);
+                    const tone = isActive ? 'active' : (label === 'Chưa mở' ? 'pending' : 'inactive');
+                    td.append(node('span', label, 'status-badge ' + tone));
                 } else if (key === 'code' && screen === 'ho-so') {
                     td.append(profileDetailButton(value, 'account-code', row));
                 } else if (key === 'role' || key === 'code') {
@@ -408,6 +411,10 @@ if (preview) {
             const current = [...semester.options].find((option) => option.text === termSelectors[0].value);
             semester.value = row?.semesterId ?? find('[data-filter="term"]').value;
             if (!row && !semester.value && current) semester.value = current.value;
+            if (!row) {
+                editor.elements.namedItem('minCredits').value = periodDefaults.minCredits;
+                editor.elements.namedItem('maxCredits').value = periodDefaults.maxCredits;
+            }
         }
         if (actions.open) actions.close();
         find('#record-dialog').showModal();
@@ -424,7 +431,9 @@ if (preview) {
         }
         if (periodsApi) {
             details.append(node('dt', 'Học kỳ'), node('dd', row.term),
-                node('dt', 'Tiếp nhận đăng ký'), node('dd', row.accepting ? 'Đang nhận' : 'Tạm ngừng'));
+                node('dt', 'Tiếp nhận đăng ký'), node('dd', row.availability),
+                node('dt', 'Mục tiêu tín chỉ tối thiểu'), node('dd', row.minCredits),
+                node('dt', 'Tín chỉ tối đa'), node('dd', row.maxCredits > 0 ? row.maxCredits : 'Không giới hạn'));
         }
         if (screen === 'nguoi-dung') {
             details.append(node('dt', 'Đơn vị / Lớp'), node('dd', row.unit || '—'));
@@ -504,6 +513,7 @@ if (preview) {
                     payload = {
                         period_name: form.get('name'), semester_id: form.get('term'),
                         start_date: form.get('start'), end_date: form.get('end'), status: form.get('status'),
+                        min_credits: form.get('minCredits'), max_credits: form.get('maxCredits'),
                     };
                 }
                 const path = isEditing ? recordPath(selected) : (profilesApi ? '/' + editor.dataset.kind : '');
@@ -512,9 +522,9 @@ if (preview) {
                 find('[data-filter="status"]').value = '';
                 find('[data-search]').value = '';
                 editor.reset();
-                find('#record-dialog').close();
                 feedback(response.message);
                 await refilter();
+                find('#record-dialog').close();
             } catch (error) {
                 errorLabel.textContent = error.message;
                 errorLabel.hidden = false;

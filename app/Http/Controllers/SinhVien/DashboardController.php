@@ -27,12 +27,21 @@ class DashboardController extends Controller
 
         $now = CarbonImmutable::now('Asia/Ho_Chi_Minh');
         $events = collect();
-        foreach ($sections as $section) {
-            foreach ($section->schedules as $slot) {
-                $start = $now->startOfWeek()->addDays($slot->day_of_week - 2)->setTimeFromTimeString($slot->start_time);
-                if ($start >= $now && $start->toDateString() >= $semester->start_date->toDateString()
-                    && $start->toDateString() <= $semester->end_date->toDateString()) {
-                    $events->push(['start' => $start, 'section' => $section, 'slot' => $slot]);
+        if ($semester) {
+            $termStart = CarbonImmutable::parse($semester->start_date->toDateString(), $now->timezone);
+            $termEnd = CarbonImmutable::parse($semester->end_date->toDateString(), $now->timezone)->endOfDay();
+            $firstPossibleStart = $now->max($termStart);
+
+            foreach ($sections as $section) {
+                foreach ($section->schedules as $slot) {
+                    $start = $firstPossibleStart->startOfWeek(CarbonImmutable::MONDAY)
+                        ->addDays($slot->day_of_week - 2)->setTimeFromTimeString($slot->start_time);
+                    if ($start < $firstPossibleStart) {
+                        $start = $start->addWeek();
+                    }
+                    if ($start <= $termEnd) {
+                        $events->push(['start' => $start, 'section' => $section, 'slot' => $slot]);
+                    }
                 }
             }
         }
