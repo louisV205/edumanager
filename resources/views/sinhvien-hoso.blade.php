@@ -639,9 +639,14 @@
           </p>
         </div>
 
-        <button class="edit-button">
-          ✎&nbsp; Chỉnh sửa thông tin liên hệ
-        </button>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="edit-button" onclick="openChangePasswordModal()" style="color: #17324d; border-color: #cbd5e1;">
+            🔒&nbsp; Đổi mật khẩu
+          </button>
+          <button class="edit-button">
+            ✎&nbsp; Chỉnh sửa thông tin liên hệ
+          </button>
+        </div>
 
       </section>
 
@@ -862,5 +867,6 @@
     </main>
   </div>
 
+  @include('components.change-password-modal')
 </body>
 </html>

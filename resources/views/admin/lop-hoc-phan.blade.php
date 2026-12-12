@@ -1,0 +1,589 @@
+@extends('layouts.admin')
+
+@section('title', 'EduManager — Danh sách lớp học phần')
+
+@section('sidebar_note')
+<strong>Quản lý lớp học phần</strong>
+<p>Theo dõi môn, học kỳ, giảng viên, lịch/phòng, sĩ số và trạng thái lớp.</p>
+@endsection
+
+@section('content')
+  <!-- Breadcrumb -->
+  <div class="breadcrumb">
+    <span>Phòng Đào tạo</span> &nbsp;/&nbsp; <b>Lớp học phần</b>
+  </div>
+
+  @if(session('success'))
+    <div style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 11px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13px; display: flex; align-items: center; justify-content: space-between;">
+      <span>✓ {{ session('success') }}</span>
+      <button type="button" onclick="this.parentElement.remove()" style="background:none; border:none; color:#065f46; cursor:pointer; font-size:16px;">&times;</button>
+    </div>
+  @endif
+
+  @if($errors->any())
+    <div style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 11px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;">
+      ⚠ {{ $errors->first() }}
+    </div>
+  @endif
+
+  <!-- Page Heading -->
+  <div class="admin-page-head">
+    <div>
+      <h1>Lớp học phần</h1>
+      <p class="subtitle">Quản lý lớp mở theo học kỳ và phân công giảng viên.</p>
+    </div>
+    <button type="button" class="btn-admin-primary" onclick="openCreateSectionModal()">
+      <span>+</span>
+      <span>Tạo lớp học phần</span>
+    </button>
+  </div>
+
+  <!-- Info Banner -->
+  <div class="admin-info-banner">
+    <span class="info-icon">i</span>
+    <div>
+      <strong>Thông tin tạo lớp:</strong> (1) Môn học và học kỳ · (2) Giảng viên và sĩ số · (3) Lịch học và phòng. Rà soát xung đột lịch/phòng/giảng viên khi dữ liệu kiểm tra đã có.
+    </div>
+  </div>
+
+  <!-- Table Card -->
+  <section class="semester-card">
+    <!-- Toolbar: Tìm kiếm & Lọc học kỳ / trạng thái -->
+    <form action="{{ route('admin.lophocphan') }}" method="GET" class="semester-toolbar" id="sectionFilterForm">
+      <div class="semester-toolbar-left">
+        <div class="semester-search">
+          <span>⌕</span>
+          <input
+            type="text"
+            name="q"
+            value="{{ $keyword }}"
+            placeholder="Tìm theo mã lớp hoặc tên môn học"
+            aria-label="Tìm theo mã lớp hoặc tên môn học"
+          />
+          @if($keyword !== '')
+            <a href="{{ route('admin.lophocphan', array_filter(['semester' => $semesterFilter, 'status' => $statusFilter])) }}" style="text-decoration:none; color:#9aa5b1; font-size:14px;" title="Xóa từ khóa">&times;</a>
+          @endif
+        </div>
+
+        <select name="semester" class="semester-select" aria-label="Lọc theo học kỳ" onchange="document.getElementById('sectionFilterForm').submit()">
+          <option value="">Tất cả học kỳ</option>
+          @foreach($semesters as $semOpt)
+            <option value="{{ $semOpt }}" {{ $semesterFilter === $semOpt ? 'selected' : '' }}>{{ str_replace('HK1', 'Học kỳ 1', str_replace('HK2', 'Học kỳ 2', $semOpt)) }}</option>
+          @endforeach
+        </select>
+
+        <select name="status" class="semester-select" aria-label="Lọc theo trạng thái" onchange="document.getElementById('sectionFilterForm').submit()">
+          <option value="">Tất cả trạng thái</option>
+          <option value="Đang mở" {{ $statusFilter === 'Đang mở' ? 'selected' : '' }}>Đang mở</option>
+          <option value="Sắp mở" {{ $statusFilter === 'Sắp mở' ? 'selected' : '' }}>Sắp mở</option>
+          <option value="Đã kết thúc" {{ $statusFilter === 'Đã kết thúc' ? 'selected' : '' }}>Đã kết thúc</option>
+        </select>
+
+        <button type="submit" class="btn-admin-outline" style="height: 38px; padding: 0 14px; font-size: 12.5px;">Tìm kiếm</button>
+      </div>
+
+      <div class="semester-total">
+        Tổng: <strong>{{ $totalCount }} lớp</strong>
+      </div>
+    </form>
+
+    <!-- Data Table -->
+    <table class="semester-table">
+      <thead>
+        <tr>
+          <th style="width: 11%;">Mã lớp</th>
+          <th style="width: 22%;">Môn học</th>
+          <th style="width: 13%;">Học kỳ</th>
+          <th style="width: 15%;">Giảng viên</th>
+          <th style="width: 16%;">Lịch / Phòng</th>
+          <th style="width: 8%;">Sĩ số</th>
+          <th style="width: 10%;">Trạng thái</th>
+          <th style="width: 5%; text-align: center;">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        @forelse($sections as $sec)
+          @php
+            $badgeClass = match ($sec['status']) {
+                'Đang mở' => 'running',
+                'Sắp mở' => 'upcoming',
+                default => 'ended',
+            };
+          @endphp
+          <tr>
+            <td>
+              <a href="javascript:void(0)" class="semester-code-link" onclick='openSectionDetail(@json($sec))'>
+                {{ $sec['section_code'] }}
+              </a>
+            </td>
+            <td>
+              <div class="semester-name-main">{{ $sec['course_name'] }}</div>
+              <div class="semester-year-sub">{{ $sec['course_code'] }} · {{ $sec['credits'] }} tín chỉ</div>
+            </td>
+            <td style="font-size: 12px; color: #526170;">{{ $sec['semester_label'] }}</td>
+            <td style="font-size: 12.5px; font-weight: 500;">{{ $sec['lecturer_name'] }}</td>
+            <td>
+              <div style="font-size: 12px; font-weight: 600; color: #17324d;">{{ $sec['schedule_text'] }}</div>
+              <div class="semester-year-sub">{{ $sec['room'] }}</div>
+            </td>
+            <td>
+              <span class="enrollment-ratio"><strong>{{ $sec['current_enrollment'] }}</strong> / {{ $sec['capacity'] }}</span>
+            </td>
+            <td>
+              <span class="status-pill {{ $badgeClass }}">{{ $sec['status'] }}</span>
+            </td>
+            <td style="text-align: center;">
+              <button type="button" class="action-dots-btn" onclick='openSectionActionModal(@json($sec))' aria-label="Thao tác lớp học phần">
+                ···
+              </button>
+            </td>
+          </tr>
+        @empty
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 36px 20px; color: #7b8794;">
+              Không tìm thấy lớp học phần nào phù hợp.
+            </td>
+          </tr>
+        @endforelse
+      </tbody>
+    </table>
+
+    <!-- Table Footer & Pagination -->
+    <div class="table-footer">
+      <div>
+        Hiển thị {{ $fromItem }}–{{ $toItem }} trong tổng số {{ $totalCount }} lớp học phần
+      </div>
+      <div class="pagination">
+        @if($currentPage > 1)
+          <a class="page-button" style="text-decoration:none;" href="{{ route('admin.lophocphan', array_merge(request()->query(), ['page' => $currentPage - 1])) }}">&lsaquo;</a>
+        @else
+          <span class="page-button" style="opacity:0.45; cursor:default;">&lsaquo;</span>
+        @endif
+
+        @for($p = 1; $p <= $totalPages; $p++)
+          <a class="page-button {{ $p === $currentPage ? 'active' : '' }}" style="text-decoration:none;" href="{{ route('admin.lophocphan', array_merge(request()->query(), ['page' => $p])) }}">{{ $p }}</a>
+        @endfor
+
+        @if($currentPage < $totalPages)
+          <a class="page-button" style="text-decoration:none;" href="{{ route('admin.lophocphan', array_merge(request()->query(), ['page' => $currentPage + 1])) }}">&rsaquo;</a>
+        @else
+          <span class="page-button" style="opacity:0.45; cursor:default;">&rsaquo;</span>
+        @endif
+
+        <span class="page-size-label">10 / trang</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. MODAL THAO TÁC LỚP HỌC PHẦN (node 2233-278534) -->
+  <div class="admin-modal-overlay" id="actionModal">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head" style="margin-bottom: 6px;">
+        <h3 class="admin-modal-title">Thao tác lớp học phần</h3>
+        <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('actionModal')">Đóng</button>
+      </div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="actionModalSubtitle">WEB302.01 · Lập trình Web</div>
+
+      <button type="button" class="action-list-btn" onclick="triggerFromAction('detail')">
+        <span>Xem chi tiết</span>
+        <span style="color:#83909c;">&rsaquo;</span>
+      </button>
+      <button type="button" class="action-list-btn" onclick="triggerFromAction('edit')">
+        <span>Chỉnh sửa / Phân công lịch</span>
+        <span style="color:#83909c;">&rsaquo;</span>
+      </button>
+      <button type="button" class="action-list-btn" onclick="triggerFromAction('assign')">
+        <span>Phân công giảng viên vào lớp học phần</span>
+        <span style="color:#83909c;">&rsaquo;</span>
+      </button>
+      <button type="button" class="action-list-btn danger" onclick="triggerFromAction('delete')" style="margin-bottom: 0;">
+        <span>Xóa lớp học phần</span>
+        <span>&rsaquo;</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. MODAL TẠO LỚP HỌC PHẦN MỚI -->
+  <div class="admin-modal-overlay" id="createSectionModal">
+    <div class="admin-modal-card" style="max-width: 540px;">
+      <div class="admin-modal-head" style="margin-bottom: 6px;">
+        <h3 class="admin-modal-title">Tạo lớp học phần</h3>
+        <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('createSectionModal')">Đóng</button>
+      </div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 16px;">Nhập thông tin lớp mở, phân công giảng viên và lịch phòng học.</div>
+
+      <form action="{{ route('admin.lophocphan.store') }}" method="POST">
+        @csrf
+        <div class="modal-grid-2">
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="createSecCode">Mã lớp *</label>
+            <input type="text" id="createSecCode" name="section_code" class="admin-modal-input" placeholder="VD: WEB302.03" required />
+          </div>
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="createSecCourse">Môn học *</label>
+            <select id="createSecCourse" name="course_code" class="admin-modal-input" required>
+              @foreach($courses as $c)
+                <option value="{{ $c['code'] }}">{{ $c['code'] }} · {{ $c['name'] }} ({{ $c['credits'] }} TC)</option>
+              @endforeach
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-grid-2">
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="createSecSemester">Học kỳ *</label>
+            <select id="createSecSemester" name="semester_label" class="admin-modal-input" required>
+              @foreach($semesters as $s)
+                <option value="{{ $s }}">{{ $s }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="createSecLecturer">Giảng viên *</label>
+            <select id="createSecLecturer" name="lecturer_name" class="admin-modal-input" required>
+              @foreach($lecturers as $lec)
+                <option value="{{ $lec }}">{{ $lec }}</option>
+              @endforeach
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-grid-2">
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="createSecSchedule">Lịch học *</label>
+            <select id="createSecSchedule" name="schedule_text" class="admin-modal-input" required>
+              @foreach($scheduleOptions as $sch)
+                <option value="{{ $sch }}">{{ $sch }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="createSecRoom">Phòng học *</label>
+            <select id="createSecRoom" name="room" class="admin-modal-input" required>
+              @foreach($roomOptions as $rm)
+                <option value="{{ $rm }}">{{ $rm }}</option>
+              @endforeach
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-grid-2">
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="createSecCapacity">Sĩ số tối đa *</label>
+            <input type="number" id="createSecCapacity" name="capacity" class="admin-modal-input" value="40" min="10" max="200" required />
+          </div>
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="createSecStatus">Trạng thái *</label>
+            <select id="createSecStatus" name="status" class="admin-modal-input" required>
+              <option value="Đang mở">Đang mở</option>
+              <option value="Sắp mở">Sắp mở</option>
+              <option value="Đã kết thúc">Đã kết thúc</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="admin-modal-actions">
+          <button type="button" class="btn-admin-outline" onclick="closeSecModal('createSectionModal')">Hủy</button>
+          <button type="submit" class="btn-admin-primary">Tạo lớp học phần</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. MODAL CHI TIẾT LỚP HỌC PHẦN (node 2233-278546 / 2233-313272) -->
+  <div class="admin-modal-overlay" id="detailSectionModal">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head" style="margin-bottom: 6px;">
+        <h3 class="admin-modal-title">Chi tiết lớp học phần</h3>
+        <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('detailSectionModal')">Đóng</button>
+      </div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="detailSecSubtitle">WEB302.03 · Lập trình Web</div>
+
+      <div class="admin-modal-field">
+        <label class="admin-modal-label">Môn học / Học kỳ</label>
+        <input type="text" id="detailSecCourseTerm" class="admin-modal-input" readonly />
+      </div>
+      <div class="admin-modal-field">
+        <label class="admin-modal-label">Giảng viên</label>
+        <input type="text" id="detailSecLecturer" class="admin-modal-input" readonly />
+      </div>
+      <div class="admin-modal-field">
+        <label class="admin-modal-label">Lịch học / Phòng</label>
+        <input type="text" id="detailSecScheduleRoom" class="admin-modal-input" readonly />
+      </div>
+      <div class="admin-modal-field">
+        <label class="admin-modal-label">Sĩ số / Trạng thái</label>
+        <input type="text" id="detailSecCapStatus" class="admin-modal-input" readonly />
+      </div>
+
+      <div class="admin-modal-actions">
+        <button type="button" class="btn-admin-outline" onclick="triggerFromDetailDelete()">Xóa bản ghi</button>
+        <button type="button" class="btn-admin-primary" onclick="triggerFromDetailEdit()">Chỉnh sửa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. MODAL CHỈNH SỬA LỚP HỌC PHẦN (node 2233-278570) -->
+  <div class="admin-modal-overlay" id="editSectionModal">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head" style="margin-bottom: 6px;">
+        <h3 class="admin-modal-title">Chỉnh sửa lớp học phần</h3>
+        <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('editSectionModal')">Đóng</button>
+      </div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="editSecSubtitle">DBI202.01 · Cơ sở dữ liệu</div>
+
+      <form id="editSectionForm" method="POST">
+        @csrf
+        @method('PUT')
+        <div class="admin-modal-field">
+          <label class="admin-modal-label">Môn học / Học kỳ</label>
+          <input type="text" id="editSecCourseTerm" class="admin-modal-input" readonly />
+        </div>
+        <div class="admin-modal-field">
+          <label class="admin-modal-label" for="editSecLecturer">Giảng viên</label>
+          <select id="editSecLecturer" name="lecturer_name" class="admin-modal-input" required>
+            @foreach($lecturers as $lec)
+              <option value="{{ $lec }}">{{ $lec }}</option>
+            @endforeach
+          </select>
+        </div>
+        <div class="admin-modal-field">
+          <label class="admin-modal-label" for="editSecSchedule">Lịch học</label>
+          <select id="editSecSchedule" name="schedule_text" class="admin-modal-input" required>
+            @foreach($scheduleOptions as $sch)
+              <option value="{{ $sch }}">{{ $sch }}</option>
+            @endforeach
+          </select>
+        </div>
+        <div class="admin-modal-field">
+          <label class="admin-modal-label" for="editSecRoom">Phòng học</label>
+          <select id="editSecRoom" name="room" class="admin-modal-input" required>
+            @foreach($roomOptions as $rm)
+              <option value="{{ $rm }}">{{ $rm }}</option>
+            @endforeach
+          </select>
+        </div>
+        <div class="modal-grid-2">
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="editSecCapacity">Sĩ số tối đa</label>
+            <input type="number" id="editSecCapacity" name="capacity" class="admin-modal-input" min="10" max="200" />
+          </div>
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="editSecStatus">Trạng thái</label>
+            <select id="editSecStatus" name="status" class="admin-modal-input">
+              <option value="Đang mở">Đang mở</option>
+              <option value="Sắp mở">Sắp mở</option>
+              <option value="Đã kết thúc">Đã kết thúc</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="admin-modal-actions">
+          <button type="button" class="btn-admin-outline" onclick="closeSecModal('editSectionModal')">Hủy</button>
+          <button type="submit" class="btn-admin-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. MODAL PHÂN CÔNG GIẢNG VIÊN VÀ LỊCH (node 2233-278519) -->
+  <div class="admin-modal-overlay" id="assignSectionModal">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head" style="margin-bottom: 6px;">
+        <h3 class="admin-modal-title">Phân công giảng viên và lịch</h3>
+        <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('assignSectionModal')">Đóng</button>
+      </div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="assignSecSubtitle">WEB302.02 · Chọn phương án không trùng lịch</div>
+
+      <form id="assignSectionForm" method="POST">
+        @csrf
+        <div class="admin-modal-field">
+          <label class="admin-modal-label" for="assignSecLecturer">Giảng viên</label>
+          <select id="assignSecLecturer" name="lecturer_name" class="admin-modal-input" onchange="checkScheduleConflict()" required>
+            @foreach($lecturers as $lec)
+              <option value="{{ $lec }}">{{ $lec }}</option>
+            @endforeach
+          </select>
+        </div>
+        <div class="modal-grid-2">
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="assignSecSchedule">Lịch học</label>
+            <select id="assignSecSchedule" name="schedule_text" class="admin-modal-input" onchange="checkScheduleConflict()" required>
+              @foreach($scheduleOptions as $sch)
+                <option value="{{ $sch }}">{{ $sch }}</option>
+              @endforeach
+            </select>
+          </div>
+          <div class="admin-modal-field">
+            <label class="admin-modal-label" for="assignSecRoom">Phòng học</label>
+            <select id="assignSecRoom" name="room" class="admin-modal-input" onchange="checkScheduleConflict()" required>
+              @foreach($roomOptions as $rm)
+                <option value="{{ $rm }}">{{ $rm }}</option>
+              @endforeach
+            </select>
+          </div>
+        </div>
+
+        <div id="conflictCheckBox" class="conflict-status-ok">
+          ✓ Không trùng lịch giảng viên hoặc phòng học.
+        </div>
+
+        <div class="admin-modal-actions">
+          <button type="button" class="btn-admin-outline" onclick="closeSecModal('assignSectionModal')">Hủy</button>
+          <button type="submit" class="btn-admin-primary">Áp dụng và lưu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. MODAL XÓA LỚP HỌC PHẦN (node 2233-278590) -->
+  <div class="admin-modal-overlay" id="deleteSectionModal">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head" style="margin-bottom: 6px;">
+        <h3 class="admin-modal-title">Xóa lớp học phần?</h3>
+        <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('deleteSectionModal')">Đóng</button>
+      </div>
+      <div style="font-size: 13px; font-weight: 600; color: #5b6673; margin-bottom: 14px;" id="deleteSecSubtitle">DBI202.01 · Cơ sở dữ liệu</div>
+      <p style="font-size: 13px; color: #5b6673; line-height: 1.55;">
+        Lớp sẽ được gỡ khỏi danh sách mở. Hãy xác nhận trước khi tiếp tục.
+      </p>
+
+      <form id="deleteSectionForm" method="POST">
+        @csrf
+        @method('DELETE')
+        <div class="admin-modal-actions">
+          <button type="button" class="btn-admin-outline" onclick="closeSecModal('deleteSectionModal')">Hủy</button>
+          <button type="submit" class="btn-admin-primary">Xác nhận xóa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+@endsection
+
+@push('scripts')
+<script>
+  const allSectionsData = @json($allSections);
+  let activeSection = null;
+
+  function openSecModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+
+  function closeSecModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  function openCreateSectionModal() {
+    openSecModal('createSectionModal');
+  }
+
+  function openSectionActionModal(sec) {
+    activeSection = sec;
+    document.getElementById('actionModalSubtitle').textContent = sec.section_code + ' · ' + sec.course_name;
+    openSecModal('actionModal');
+  }
+
+  function triggerFromAction(type) {
+    if (!activeSection) return;
+    closeSecModal('actionModal');
+    if (type === 'detail') openSectionDetail(activeSection);
+    if (type === 'edit') openSectionEdit(activeSection);
+    if (type === 'assign') openSectionAssign(activeSection);
+    if (type === 'delete') openSectionDelete(activeSection);
+  }
+
+  function openSectionDetail(sec) {
+    activeSection = sec;
+    document.getElementById('detailSecSubtitle').textContent = sec.section_code + ' · ' + sec.course_name;
+    document.getElementById('detailSecCourseTerm').value = sec.course_code + ' · ' + sec.credits + ' tín chỉ  |  ' + sec.semester_label;
+    document.getElementById('detailSecLecturer').value = sec.lecturer_name;
+    document.getElementById('detailSecScheduleRoom').value = sec.schedule_text + '  |  ' + sec.room;
+    document.getElementById('detailSecCapStatus').value = sec.current_enrollment + ' / ' + sec.capacity + '  |  ' + sec.status;
+    openSecModal('detailSectionModal');
+  }
+
+  function triggerFromDetailEdit() {
+    if (!activeSection) return;
+    closeSecModal('detailSectionModal');
+    openSectionEdit(activeSection);
+  }
+
+  function triggerFromDetailDelete() {
+    if (!activeSection) return;
+    closeSecModal('detailSectionModal');
+    openSectionDelete(activeSection);
+  }
+
+  function ensureOption(selectEl, value) {
+    if (!Array.from(selectEl.options).some(opt => opt.value === value)) {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = value;
+      selectEl.appendChild(opt);
+    }
+    selectEl.value = value;
+  }
+
+  function openSectionEdit(sec) {
+    activeSection = sec;
+    document.getElementById('editSectionForm').action = '/admin/lop-hoc-phan/' + sec.id;
+    document.getElementById('editSecSubtitle').textContent = sec.section_code + ' · ' + sec.course_name;
+    document.getElementById('editSecCourseTerm').value = sec.course_code + ' · ' + sec.credits + ' tín chỉ  |  ' + sec.semester_label;
+    ensureOption(document.getElementById('editSecLecturer'), sec.lecturer_name);
+    ensureOption(document.getElementById('editSecSchedule'), sec.schedule_text);
+    ensureOption(document.getElementById('editSecRoom'), sec.room);
+    document.getElementById('editSecCapacity').value = sec.capacity;
+    document.getElementById('editSecStatus').value = sec.status;
+    openSecModal('editSectionModal');
+  }
+
+  function openSectionAssign(sec) {
+    activeSection = sec;
+    document.getElementById('assignSectionForm').action = '/admin/lop-hoc-phan/' + sec.id + '/phan-cong';
+    document.getElementById('assignSecSubtitle').textContent = sec.section_code + ' · Chọn phương án không trùng lịch';
+    ensureOption(document.getElementById('assignSecLecturer'), sec.lecturer_name);
+    ensureOption(document.getElementById('assignSecSchedule'), sec.schedule_text);
+    ensureOption(document.getElementById('assignSecRoom'), sec.room);
+    checkScheduleConflict();
+    openSecModal('assignSectionModal');
+  }
+
+  function checkScheduleConflict() {
+    if (!activeSection) return;
+    const lec = document.getElementById('assignSecLecturer').value;
+    const sch = document.getElementById('assignSecSchedule').value;
+    const rm = document.getElementById('assignSecRoom').value;
+    const box = document.getElementById('conflictCheckBox');
+
+    const conflict = allSectionsData.find(s =>
+      s.id !== activeSection.id &&
+      s.semester_label === activeSection.semester_label &&
+      s.schedule_text === sch &&
+      (s.lecturer_name === lec || s.room === rm)
+    );
+
+    if (conflict) {
+      box.className = 'conflict-status-warn';
+      box.textContent = '⚠ Cảnh báo: Trùng lịch giảng viên hoặc phòng học với lớp ' + conflict.section_code + '.';
+    } else {
+      box.className = 'conflict-status-ok';
+      box.textContent = '✓ Không trùng lịch giảng viên hoặc phòng học.';
+    }
+  }
+
+  function openSectionDelete(sec) {
+    activeSection = sec;
+    document.getElementById('deleteSectionForm').action = '/admin/lop-hoc-phan/' + sec.id;
+    document.getElementById('deleteSecSubtitle').textContent = sec.section_code + ' · ' + sec.course_name;
+    openSecModal('deleteSectionModal');
+  }
+
+  window.addEventListener('click', function (e) {
+    document.querySelectorAll('.admin-modal-overlay.open').forEach(overlay => {
+      if (e.target === overlay) {
+        overlay.classList.remove('open');
+      }
+    });
+  });
+</script>
+@endpush

@@ -28,7 +28,10 @@
       <h1 class="page-title">Hồ sơ cá nhân</h1>
       <p class="page-subtitle">Xem thông tin cá nhân, liên hệ và thông tin công tác.</p>
     </div>
-    <div>
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <button type="button" class="btn-subtle" onclick="openChangePasswordModal()" style="display: inline-flex; align-items: center; gap: 8px; color: #17324d; border: 1px solid #cbd5e1; background: #ffffff; font-weight: 500;">
+        <span>🔒</span> Đổi mật khẩu
+      </button>
       <button type="button" class="btn-subtle" onclick="openContactModal()" style="display: inline-flex; align-items: center; gap: 8px; color: #1d4ed8; border: 1px solid #bfdbfe; background: #ffffff; font-weight: 500;">
         <span style="color: #1d4ed8; font-size: 15px;">✎</span> Chỉnh sửa thông tin liên hệ
       </button>
@@ -230,6 +233,9 @@
     </div>
 
   </div>
+
+  <!-- Popup Đổi mật khẩu dùng chung -->
+  @include('components.change-password-modal')
 
   <!-- Modal Chỉnh sửa thông tin liên hệ -->
   <div id="contactModal" class="modal-overlay" style="display: none;">

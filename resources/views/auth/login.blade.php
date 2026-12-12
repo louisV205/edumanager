@@ -416,7 +416,7 @@
           </div>
 
           <div class="form-options-row">
-            <a href="javascript:void(0)" onclick="alert('Vui lòng liên hệ Phòng Đào tạo hoặc Quản trị viên để được cấp lại mật khẩu.')" class="forgot-link">
+            <a href="{{ route('password.request') }}" class="forgot-link">
               Quên mật khẩu?
             </a>
           </div>
