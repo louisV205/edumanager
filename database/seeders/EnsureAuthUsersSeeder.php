@@ -38,7 +38,7 @@ class EnsureAuthUsersSeeder extends Seeder
             ['username' => '22A10001'],
             [
                 'role_id' => $studentRoleId,
-                'name' => 'Nguyễn An',
+                'name' => 'Nguyễn Hoàng An',
                 'email' => 'nguyen.an@student.edumanager.edu.vn',
                 'password' => $password,
                 'role' => 'sinh_vien',
@@ -54,7 +54,7 @@ class EnsureAuthUsersSeeder extends Seeder
             ['username' => 'ADM0001'],
             [
                 'role_id' => $adminRoleId,
-                'name' => 'Trần Thu Hà',
+                'name' => 'Lê Thị Thu Thủy',
                 'email' => 'tran.ha@edumanager.edu.vn',
                 'password' => $password,
                 'role' => 'admin',

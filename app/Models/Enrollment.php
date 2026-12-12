@@ -2,10 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Enrollment extends Model
 {
+    public const REGISTERED = 'Đã đăng ký';
+
+    public const CANCELED = 'Đã hủy';
+
     protected $fillable = [
         'student_id',
         'section_id',
@@ -19,6 +24,11 @@ class Enrollment extends Model
         'registered_at' => 'datetime',
         'canceled_at' => 'datetime',
     ];
+
+    public function scopeRegistered(Builder $query): Builder
+    {
+        return $query->where('status', self::REGISTERED);
+    }
 
     public function student()
     {

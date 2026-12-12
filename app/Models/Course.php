@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Course extends Model
 {
+    public const ACTIVE = 'Đang sử dụng';
+
     protected $fillable = [
         'course_code',
         'course_name',
