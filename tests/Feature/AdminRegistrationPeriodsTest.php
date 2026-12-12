@@ -81,6 +81,26 @@ class AdminRegistrationPeriodsTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonPath('data.accepting_registrations', false);
     }
 
+    public function test_admin_validates_and_preserves_period_credit_limits(): void
+    {
+        $this->seed();
+        $this->actingAs(User::where('role', 'admin')->firstOrFail());
+        $input = $this->period();
+        $this->postJson(self::API, $input + ['min_credits' => 9, 'max_credits' => 8])
+            ->assertUnprocessable()->assertJsonValidationErrors('max_credits');
+        $this->postJson(self::API, $input + ['min_credits' => -1])
+            ->assertUnprocessable()->assertJsonValidationErrors('min_credits');
+        $this->postJson(self::API, $input + ['max_credits' => 2.5])
+            ->assertUnprocessable()->assertJsonValidationErrors('max_credits');
+
+        $id = $this->postJson(self::API, $input + ['min_credits' => 9, 'max_credits' => 18])
+            ->assertCreated()->assertJsonPath('data.min_credits', 9)->assertJsonPath('data.max_credits', 18)->json('data.id');
+        $url = self::API.'/'.$id;
+        $this->patchJson($url, $input)->assertOk()->assertJsonPath('data.min_credits', 9)->assertJsonPath('data.max_credits', 18);
+        $this->patchJson($url, $input + ['max_credits' => 0])->assertOk()
+            ->assertJsonPath('data.min_credits', 9)->assertJsonPath('data.max_credits', 0);
+    }
+
     public function test_admin_is_required_and_existing_enrollments_are_preserved(): void
     {
         $this->seed();

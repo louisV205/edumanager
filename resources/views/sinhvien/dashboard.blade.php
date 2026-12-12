@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-width: 1440px; background: #f4f7fa; color: #1f2937; font-family: "Be Vietnam Pro", Arial, sans-serif; font-size: 14px; line-height: 1.55; }
+    body { margin: 0; background: #f4f7fa; color: #1f2937; font-family: "Be Vietnam Pro", Arial, sans-serif; font-size: 14px; line-height: 1.55; }
     button, input, select { font: inherit; }
     button { cursor: pointer; }
     .app { min-height: 100vh; }
@@ -151,18 +151,23 @@
     .progress i { display:block; height:100%; width:60%; border-radius:6px; background:#168c8c; }
     .data-note { color:#8995a0; font-size:10px; text-align:right; margin:12px 2px 0; }
   </style>
+  <link rel="stylesheet" href="{{ asset('css/student-ui.css') }}">
+  <script src="{{ asset('js/student-ui.js') }}" defer></script>
 </head>
 
-<body>
+<body class="student-portal student-dashboard">
   <div class="app">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">E</span> EduManager</div>
       <div class="top-actions">
-        <select class="term-select" aria-label="Học kỳ"><option>Học kỳ 1 · 2026–2027</option></select>
-        <button class="icon-button" aria-label="Trợ giúp">?</button>
-        <a href="/sinhvien/thong-bao" class="icon-button notification-button" aria-label="Thông báo" style="text-decoration:none; cursor:pointer;">♧<span class="notification-dot"></span></a>
-        <a href="/sinhvien/ho-so" class="profile" style="text-decoration:none; cursor:pointer;"><div class="avatar">NA</div><div class="profile-name">Nguyễn An<span class="profile-id">Sinh viên · 22A10001</span></div></a>
-        <a href="{{ route('logout') }}" class="icon-button" aria-label="Đăng xuất" title="Đăng xuất" style="text-decoration:none; color:#dc2626; font-size:15px;">⎋</a>
+        <select class="term-select" aria-label="Học kỳ"><option>{{ $semester ? $semester->semester_name." · ".$semester->academic_year : "Chưa có học kỳ hiện tại" }}</option></select>
+
+        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo" style="text-decoration:none; cursor:pointer;">♧@if ($hasUnread)<span class="notification-dot"></span>@endif</a>
+        <a href="{{ route('sinhvien.hoso') }}" class="profile" style="text-decoration:none; cursor:pointer;"><div class="avatar">{{ mb_strtoupper(mb_substr($student->fullname, 0, 1)) }}</div><div class="profile-name">{{ $student->fullname }}<span class="profile-id">Sinh viên · {{ $student->student_code }}</span></div></a>
+        <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
+          @csrf
+          <button type="submit" class="student-action">Đăng xuất</button>
+        </form>
       </div>
     </header>
 
@@ -170,11 +175,11 @@
       <aside class="sidebar">
         <div class="side-label">Không gian sinh viên</div>
         <nav class="nav" aria-label="Điều hướng chính">
-          <a class="active" href="/sinhvien/dashboard"><span class="nav-icon">⌂</span>Dashboard</a>
-          <a href="/sinhvien/dang-ky"><span class="nav-icon">▤</span>Đăng ký học phần</a>
-          <a href="/sinhvien/thoi-khoa-bieu"><span class="nav-icon">▦</span>Thời khóa biểu</a>
-          <a href="/sinhvien/ket-qua"><span class="nav-icon">◷</span>Kết quả học tập</a>
-          <a href="/sinhvien/thong-bao"><span class="nav-icon">◉</span>Thông báo</a>
+          <a class="active" href="{{ route('sinhvien.dashboard') }}" aria-current="page"><span class="nav-icon">⌂</span>Dashboard</a>
+          <a href="{{ route('sinhvien.dangky') }}""><span class="nav-icon">▤</span>Đăng ký học phần</a>
+          <a href="{{ route('sinhvien.thoikhoabieu') }}""><span class="nav-icon">▦</span>Thời khóa biểu</a>
+          <a href="{{ route('sinhvien.ketqua') }}""><span class="nav-icon">◷</span>Kết quả học tập</a>
+          <a href="{{ route('sinhvien.thongbao') }}"><span class="nav-icon">◉</span>Thông báo</a>
         </nav>
         <div class="sidebar-note">
           <strong>Hỗ trợ sinh viên</strong>
@@ -187,10 +192,10 @@
 
         <section class="page-heading">
           <div>
-            <h1>Chào buổi sáng, An!</h1>
+            <h1>Chào {{ $student->fullname }}!</h1>
             <p class="subtitle">Đây là tổng quan học tập của bạn trong học kỳ hiện tại.</p>
           </div>
-          <a href="/sinhvien/thoi-khoa-bieu" class="outline-button" style="text-decoration:none; cursor:pointer;">▦&nbsp; Xem thời khóa biểu</a>
+          <a href="{{ route('sinhvien.thoikhoabieu') }}"" class="outline-button" style="text-decoration:none; cursor:pointer;">▦&nbsp; Xem thời khóa biểu</a>
         </section>
 
         <section class="welcome-banner">
@@ -201,29 +206,24 @@
               <div class="welcome-description">Theo dõi lịch học, tiến độ tín chỉ và thông báo mới ngay tại Dashboard.</div>
             </div>
           </div>
-          <span class="term-badge">Học kỳ 1 · 2026–2027</span>
+          <span class="term-badge">{{ $semester ? $semester->semester_name." · ".$semester->academic_year : "Chưa có học kỳ hiện tại" }}</span>
         </section>
 
         <section class="kpi-row" aria-label="Tổng quan học tập">
           <div class="kpi-card">
             <div class="kpi-top"><span class="kpi-label">Điểm trung bình tích lũy</span><span class="kpi-icon blue">◉</span></div>
-            <div class="kpi-value">3.42<span class="kpi-unit"> / 4.0</span></div>
-            <div class="kpi-foot"><span class="positive">+0.12</span> so với học kỳ trước</div>
+            <div class="kpi-value">{{ $student->cpa === null ? "—" : number_format($student->cpa, 2) }}<span class="kpi-unit"> / 4.0</span></div>
+            <div class="kpi-foot">Theo hồ sơ đào tạo</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-top"><span class="kpi-label">Tín chỉ đã hoàn thành</span><span class="kpi-icon teal">✓</span></div>
-            <div class="kpi-value">78<span class="kpi-unit"> / 130 tín chỉ</span></div>
-            <div class="kpi-foot">Đã hoàn thành 60% chương trình</div>
+            <div class="kpi-value">{{ $student->accumulated_credits }}<span class="kpi-unit"> / {{ $student->total_program_credits }} tín chỉ</span></div>
+            <div class="kpi-foot">Đã hoàn thành {{ $progress }}% chương trình</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-top"><span class="kpi-label">Học phần học kỳ này</span><span class="kpi-icon gold">▤</span></div>
-            <div class="kpi-value">6<span class="kpi-unit"> học phần</span></div>
-            <div class="kpi-foot">Tổng cộng 18 tín chỉ</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">Tình trạng học phí</span><span class="kpi-icon red">₫</span></div>
-            <div class="kpi-value">85<span class="kpi-unit">%</span></div>
-            <div class="kpi-foot">Còn lại 1.250.000 đ cần thanh toán</div>
+            <div class="kpi-value">{{ $sections->count() }}<span class="kpi-unit"> học phần</span></div>
+            <div class="kpi-foot">Tổng cộng {{ $creditTotal }} tín chỉ</div>
           </div>
         </section>
 
@@ -235,34 +235,27 @@
                   <h2 class="card-title">Lịch học sắp tới</h2>
                   <div class="card-subtitle">Các lớp học trong tuần này</div>
                 </div>
-                <a class="text-link" href="/sinhvien/thoi-khoa-bieu">Xem toàn bộ lịch&nbsp; →</a>
+                <a class="text-link" href="{{ route('sinhvien.thoikhoabieu') }}"">Xem toàn bộ lịch&nbsp; →</a>
               </div>
               <div class="schedule-list">
-                <div class="schedule-row">
-                  <div class="time-box"><span class="time-day">Thứ Ba</span><span class="time-date">18</span></div>
-                  <div class="class-detail">
-                    <div class="class-name">Lập trình Web</div>
-                    <div class="class-meta">WEB302.01 &nbsp;·&nbsp; Nguyễn Minh Anh &nbsp;·&nbsp; 3 tín chỉ</div>
-                    <span class="status-pill">Sắp diễn ra</span>
+                @forelse ($events as $event)
+                  <div class="schedule-row">
+                    <div class="time-box">
+                      <span class="time-day">{{ $event['start']->locale('vi')->isoFormat('dddd') }}</span>
+                      <span class="time-date">{{ $event['start']->format('d') }}</span>
+                    </div>
+                    <div class="class-detail">
+                      <div class="class-name">{{ $event['section']->course->course_name }}</div>
+                      <div class="class-meta">{{ $event['section']->section_code }} · {{ $event['section']->lecturer?->fullname ?? 'Chưa phân công' }}</div>
+                    </div>
+                    <div class="class-room">
+                      <strong>{{ substr($event['slot']->start_time, 0, 5) }} – {{ substr($event['slot']->end_time, 0, 5) }}</strong>
+                      {{ $event['slot']->room ?? '—' }}
+                    </div>
                   </div>
-                  <div class="class-room"><strong>07:00 – 09:30</strong>Phòng A203</div>
-                </div>
-                <div class="schedule-row">
-                  <div class="time-box"><span class="time-day">Thứ Tư</span><span class="time-date">19</span></div>
-                  <div class="class-detail">
-                    <div class="class-name">Cơ sở dữ liệu</div>
-                    <div class="class-meta">DBI202.02 &nbsp;·&nbsp; Trần Thu Hà &nbsp;·&nbsp; 3 tín chỉ</div>
-                  </div>
-                  <div class="class-room"><strong>09:45 – 12:15</strong>Phòng B105</div>
-                </div>
-                <div class="schedule-row">
-                  <div class="time-box"><span class="time-day">Thứ Năm</span><span class="time-date">20</span></div>
-                  <div class="class-detail">
-                    <div class="class-name">Thiết kế giao diện</div>
-                    <div class="class-meta">UXD201.01 &nbsp;·&nbsp; Lê Hoàng Nam &nbsp;·&nbsp; 3 tín chỉ</div>
-                  </div>
-                  <div class="class-room"><strong>13:00 – 15:30</strong>Phòng C302</div>
-                </div>
+                @empty
+                  <p>Không có buổi học sắp tới trong tuần này.</p>
+                @endforelse
               </div>
             </section>
 
@@ -272,30 +265,20 @@
                   <h2 class="card-title">Thông báo mới</h2>
                   <div class="card-subtitle">Cập nhật từ nhà trường và khoa</div>
                 </div>
-                <a class="text-link" href="/sinhvien/thong-bao">Xem tất cả&nbsp; →</a>
+                <a class="text-link" href="{{ route('sinhvien.thongbao') }}">Xem tất cả&nbsp; →</a>
               </div>
               <div class="announcement-list">
-                <div class="announcement">
-                  <span class="announcement-mark"></span>
-                  <div class="announcement-content">
-                    <div class="announcement-title">Mở đợt đăng ký học phần học kỳ 1 năm học 2026–2027</div>
-                    <div class="announcement-meta">Phòng Đào tạo &nbsp;·&nbsp; Hôm nay, 08:30</div>
+                @forelse ($notices as $notice)
+                  <div class="announcement">
+                    <span class="announcement-mark"></span>
+                    <div class="announcement-content">
+                      <a class="announcement-title" href="{{ route('sinhvien.thongbao', ['id' => $notice->id]) }}">{{ $notice->title }}</a>
+                      <div class="announcement-meta">{{ $notice->author?->name ?? 'Nhà trường' }} · {{ $notice->published_at?->format('d/m/Y H:i') }}</div>
+                    </div>
                   </div>
-                </div>
-                <div class="announcement">
-                  <span class="announcement-mark blue"></span>
-                  <div class="announcement-content">
-                    <div class="announcement-title">Lịch thi giữa kỳ đã được cập nhật trên cổng sinh viên</div>
-                    <div class="announcement-meta">Khoa Công nghệ thông tin &nbsp;·&nbsp; Hôm qua</div>
-                  </div>
-                </div>
-                <div class="announcement">
-                  <span class="announcement-mark gold"></span>
-                  <div class="announcement-content">
-                    <div class="announcement-title">Nhắc nhở hoàn thành học phí trước thời hạn quy định</div>
-                    <div class="announcement-meta">Phòng Tài chính – Kế toán &nbsp;·&nbsp; 16/11/2026</div>
-                  </div>
-                </div>
+                @empty
+                  <p>Chưa có thông báo dành cho bạn.</p>
+                @endforelse
               </div>
             </section>
           </div>
@@ -303,8 +286,8 @@
           <aside class="side-column">
             <section class="card registration-card">
               <div class="registration-label"><span class="registration-icon">◷</span>Đăng ký học phần</div>
-              <p>Đợt đăng ký học phần đang mở. Chọn lớp còn chỗ và kiểm tra lịch học trước khi xác nhận.</p>
-              <a href="/sinhvien/dang-ky" class="primary-button" style="display:block; text-align:center; text-decoration:none;">Đến trang đăng ký&nbsp; →</a>
+              <p>{{ $period ? "Đợt đăng ký học phần đang mở. Chọn lớp còn chỗ và kiểm tra lịch học trước khi xác nhận." : "Hiện không có đợt đăng ký đang mở cho học kỳ này." }}</p>
+              <a href="{{ route('sinhvien.dangky') }}"" class="primary-button" style="display:block; text-align:center; text-decoration:none;">Đến trang đăng ký&nbsp; →</a>
             </section>
 
             <!-- Truy cập nhanh -->
@@ -317,25 +300,25 @@
               </div>
 
               <div class="quick-grid">
-                <a href="/sinhvien/dang-ky" class="quick-card">
+                <a href="{{ route('sinhvien.dangky') }}"" class="quick-card">
                   <span class="quick-icon">▤</span>
                   <span class="quick-name">Đăng ký học phần</span>
                 </a>
 
-                <a href="/sinhvien/thoi-khoa-bieu" class="quick-card">
+                <a href="{{ route('sinhvien.thoikhoabieu') }}"" class="quick-card">
                   <span class="quick-icon">▦</span>
                   <span class="quick-name">Thời khóa biểu</span>
                 </a>
 
-                <a href="/sinhvien/ket-qua" class="quick-card">
+                <a href="{{ route('sinhvien.ketqua') }}"" class="quick-card">
                   <span class="quick-icon">◷</span>
                   <span class="quick-name">Kết quả học tập</span>
                 </a>
 
-                <a href="/sinhvien/hoc-phi" class="quick-card">
+                <div class="quick-card" aria-disabled="true">
                   <span class="quick-icon">₫</span>
                   <span class="quick-name">Học phí</span>
-                </a>
+                </div>
               </div>
             </section>
 
@@ -345,12 +328,12 @@
                   <h2 class="card-title">Tiến độ chương trình</h2>
                   <div class="card-subtitle">Tín chỉ tích lũy</div>
                 </div>
-                <span class="text-link">60%</span>
+                <span class="text-link">{{ $progress }}%</span>
               </div>
               <div style="padding:0 19px 17px;">
-                <div class="progress-heading"><span>Đã hoàn thành</span><strong>78 / 130 tín chỉ</strong></div>
-                <div class="progress"><i></i></div>
-                <div class="progress-heading"><span>Còn lại</span><strong>52 tín chỉ</strong></div>
+                <div class="progress-heading"><span>Đã hoàn thành</span><strong>{{ $student->accumulated_credits }} / {{ $student->total_program_credits }} tín chỉ</strong></div>
+                <div class="progress"><i style="width: {{ $progress }}%"></i></div>
+                <div class="progress-heading"><span>Còn lại</span><strong>{{ max(0, $student->total_program_credits - $student->accumulated_credits) }} tín chỉ</strong></div>
               </div>
             </section>
           </aside>
@@ -358,5 +341,6 @@
       </main>
     </div>
   </div>
+  @include('sinhvien.dialogs')
 </body>
 </html>

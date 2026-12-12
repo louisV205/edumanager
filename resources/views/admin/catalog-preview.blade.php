@@ -31,7 +31,7 @@
                         [$label, $all] = match ($key) {
                             'role' => $screen === 'ho-so' ? ['Loại hồ sơ', 'Tất cả hồ sơ'] : ['Vai trò', 'Tất cả vai trò'],
                             'term' => ['Học kỳ', 'Tất cả học kỳ'],
-                            default => ['Trạng thái', 'Tất cả trạng thái'],
+                            default => [$screen === 'dot-dang-ky' ? 'Trạng thái cấu hình' : 'Trạng thái', 'Tất cả trạng thái'],
                         };
                     @endphp
                     <select class="filter-select" aria-label="{{ $label }}" data-filter="{{ $key }}">
@@ -83,7 +83,7 @@
                             </select>
                         @else
                             <input name="{{ $key }}" type="{{ $type ?? 'text' }}" @required($required !== false)
-                                @if ($type === 'number') min="1" max="30" @endif
+                                @if ($type === 'number') min="{{ $screen === 'dot-dang-ky' ? 0 : 1 }}" max="{{ $screen === 'dot-dang-ky' ? 2147483647 : 30 }}" @endif
                                 @if ($type === 'password') minlength="8" autocomplete="new-password" @endif>
                         @endif
                     </label>
@@ -158,5 +158,9 @@
         'profilesApi' => $screen === 'ho-so' ? route('admin.profiles.index', absolute: false) : null,
         'coursesApi' => $screen === 'mon-hoc' ? route('admin.courses.index', absolute: false) : null,
         'periodsApi' => $screen === 'dot-dang-ky' ? route('admin.periods.index', absolute: false) : null,
+        'periodDefaults' => $screen === 'dot-dang-ky' ? [
+            'minCredits' => \App\Models\RegistrationPeriod::DEFAULT_MIN_CREDITS,
+            'maxCredits' => \App\Models\RegistrationPeriod::DEFAULT_MAX_CREDITS,
+        ] : null,
     ]);</script>
 @endsection

@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class CourseSection extends Model
 {
+    public const GRADES_PUBLISHED = 'Đã công bố';
+
     protected $fillable = [
         'course_id',
         'semester_id',
@@ -52,6 +55,12 @@ class CourseSection extends Model
     public function grades()
     {
         return $this->hasMany(Grade::class, 'section_id');
+    }
+
+    public function scopeOpenForRegistration(Builder $query): Builder
+    {
+        return $query->where('course_sections.status', 'Đang mở')
+            ->whereHas('course', fn (Builder $course) => $course->where('status', Course::ACTIVE));
     }
 
     public function isFull(): bool

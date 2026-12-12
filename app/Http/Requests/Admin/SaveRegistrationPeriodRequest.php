@@ -8,6 +8,16 @@ use Illuminate\Validation\Rule;
 
 class SaveRegistrationPeriodRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $period = $this->route('period');
+
+        $this->mergeIfMissing([
+            'min_credits' => $period?->min_credits ?? RegistrationPeriod::DEFAULT_MIN_CREDITS,
+            'max_credits' => $period?->max_credits ?? RegistrationPeriod::DEFAULT_MAX_CREDITS,
+        ]);
+    }
+
     public function rules(): array
     {
         return [
@@ -16,6 +26,9 @@ class SaveRegistrationPeriodRequest extends FormRequest
             'start_date' => ['required', 'date_format:Y-m-d\TH:i'],
             'end_date' => ['required', 'date_format:Y-m-d\TH:i', 'after:start_date'],
             'status' => ['required', Rule::in(RegistrationPeriod::STATUSES)],
+            'min_credits' => ['required', 'integer', 'between:0,2147483647'],
+            'max_credits' => ['required', 'integer', 'between:0,2147483647',
+                Rule::when($this->integer('max_credits') > 0, 'gte:min_credits')],
         ];
     }
 
@@ -35,6 +48,9 @@ class SaveRegistrationPeriodRequest extends FormRequest
             'end_date.after' => 'Thời gian đóng phải sau thời gian mở.',
             'status.required' => 'Vui lòng chọn trạng thái đợt.',
             'status.in' => 'Trạng thái đợt đăng ký không hợp lệ.',
+            'min_credits.*' => 'Tín chỉ tối thiểu phải là số nguyên không âm.',
+            'max_credits.*' => 'Tín chỉ tối đa phải là số nguyên không âm.',
+            'max_credits.gte' => 'Tín chỉ tối đa phải từ mức tối thiểu trở lên, hoặc bằng 0 nếu không giới hạn.',
         ];
     }
 }

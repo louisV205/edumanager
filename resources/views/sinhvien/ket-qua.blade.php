@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
   * { box-sizing: border-box; }
-  body { margin: 0; min-width: 1440px; background: #f4f7fa; color: #1f2937; font: 14px/1.5 "Be Vietnam Pro", Arial, sans-serif; }
+  body { margin: 0; background: #f4f7fa; color: #1f2937; font: 14px/1.5 "Be Vietnam Pro", Arial, sans-serif; }
   button, input, select { font: inherit; }
   button { cursor: pointer; }
   .app { min-height: 100vh; }
@@ -96,107 +96,134 @@
   .notice-icon { width: 18px; height: 18px; flex: 0 0 18px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #168c8c; color: #fff; font-weight: 700; }
   .notice strong { color: #17324d; }
   .data-note { margin: 11px 2px 0; color: #8995a0; font-size: 10px; text-align: right; }
-  </style>
+    .result-fail { color: #8f2828; background: #faecea; }
+</style>
+  <link rel="stylesheet" href="{{ asset('css/student-ui.css') }}">
+  <script src="{{ asset('js/student-ui.js') }}" defer></script>
 </head>
-<body>
+<body class="student-portal student-ket-qua">
   <div class="app">
     <header class="topbar">
-      <a href="/sinhvien/dashboard" class="brand"><span class="brand-mark">E</span> EduManager</a>
+      <a href="{{ route('sinhvien.dashboard') }}" class="brand"><span class="brand-mark">E</span> EduManager</a>
       <div class="top-actions">
-        <select class="term-select" aria-label="Học kỳ"><option>Học kỳ 1 · 2026–2027</option><option>Học kỳ 2 · 2025–2026</option><option>Học kỳ 1 · 2025–2026</option></select>
-        <button class="icon-button" aria-label="Trợ giúp">?</button>
-        <a href="/sinhvien/thong-bao" class="icon-button notification-button" aria-label="Thông báo">♧<span class="notification-dot"></span></a>
-        <a href="/sinhvien/ho-so" class="profile"><div class="avatar">NA</div><div class="profile-name">Nguyễn An<span class="profile-id">Sinh viên · 22A10001</span></div></a>
+        <form method="GET" action="{{ route('sinhvien.ketqua') }}">
+          <select class="term-select" name="semester_id" aria-label="Học kỳ" onchange="this.form.submit()">
+            @forelse ($semesters as $term)
+              <option value="{{ $term->id }}" @selected($semester?->is($term))>{{ $term->semester_name }} · {{ $term->academic_year }}</option>
+            @empty
+              <option>Chưa có học kỳ</option>
+            @endforelse
+          </select>
+        </form>
+
+        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo">♧<span class="notification-dot"></span></a>
+        <a href="{{ route('sinhvien.hoso') }}" class="profile"><div class="avatar">{{ mb_substr($student->fullname, 0, 1) }}</div><div class="profile-name">{{ $student->fullname }}<span class="profile-id">Sinh viên · {{ $student->student_code }}</span></div></a>
+        <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
+          @csrf
+          <button type="submit" class="student-action">Đăng xuất</button>
+        </form>
       </div>
     </header>
     <div class="layout">
       <aside class="sidebar">
         <div class="side-label">Không gian sinh viên</div>
         <nav class="nav" aria-label="Điều hướng chính">
-          <a href="/sinhvien/dashboard"><span class="nav-icon">⌂</span>Dashboard</a>
-          <a href="/sinhvien/dang-ky"><span class="nav-icon">▤</span>Đăng ký học phần</a>
-          <a href="/sinhvien/thoi-khoa-bieu"><span class="nav-icon">▦</span>Thời khóa biểu</a>
-          <a class="active" href="/sinhvien/ket-qua"><span class="nav-icon">◷</span>Kết quả học tập</a>
-          <a href="/sinhvien/thong-bao"><span class="nav-icon">◉</span>Thông báo</a>
+          <a href="{{ route('sinhvien.dashboard') }}"><span class="nav-icon">⌂</span>Dashboard</a>
+          <a href="{{ route('sinhvien.dangky') }}""><span class="nav-icon">▤</span>Đăng ký học phần</a>
+          <a href="{{ route('sinhvien.thoikhoabieu') }}""><span class="nav-icon">▦</span>Thời khóa biểu</a>
+          <a class="active" href="{{ route('sinhvien.ketqua') }}" aria-current="page""><span class="nav-icon">◷</span>Kết quả học tập</a>
+          <a href="{{ route('sinhvien.thongbao') }}"><span class="nav-icon">◉</span>Thông báo</a>
         </nav>
-        <div class="sidebar-note"><strong>Tra cứu điểm</strong><p>Kết quả được cập nhật theo học kỳ sau khi giảng viên công bố điểm.</p></div>
+        <div class="sidebar-note"><strong>Tra cứu điểm</strong><p>Kết quả được cập nhật theo học kỳ sau khi Phòng Đào tạo công bố điểm.</p></div>
       </aside>
       <main>
+        @php
+          $termLabel = $semester ? $semester->semester_name . ' · ' . $semester->academic_year : 'Chưa có học kỳ';
+          $formatScore = fn ($score) => $score === null ? '—' : number_format($score, 2, ',', '');
+        @endphp
         <div class="breadcrumb">Sinh viên&nbsp; / &nbsp;<b>Kết quả học tập</b></div>
         <section class="page-heading">
           <div><h1>Kết quả học tập</h1><p class="subtitle">Theo dõi điểm các học phần trong học kỳ đã chọn.</p></div>
-          <span class="semester-badge">Học kỳ 1 · 2026–2027</span>
+          <span class="semester-badge">{{ $termLabel }}</span>
         </section>
         <section class="overview">
-          <div class="overview-card"><span class="overview-icon">▤</span><div><div class="overview-value">4</div><div class="overview-label">Học phần trong học kỳ</div></div></div>
-          <div class="overview-card"><span class="overview-icon teal">◫</span><div><div class="overview-value">11</div><div class="overview-label">Tín chỉ đã đăng ký</div></div></div>
-          <div class="overview-card"><span class="overview-icon gold">◷</span><div><div class="overview-value">3 / 4</div><div class="overview-label">Học phần đã có kết quả</div></div></div>
+          <div class="overview-card"><span class="overview-icon">▤</span><div><div class="overview-value">{{ $registered->count() }}</div><div class="overview-label">Học phần trong học kỳ</div></div></div>
+          <div class="overview-card"><span class="overview-icon teal">◫</span><div><div class="overview-value">{{ $creditTotal }}</div><div class="overview-label">Tín chỉ đã đăng ký</div></div></div>
+          <div class="overview-card"><span class="overview-icon gold">◷</span><div><div class="overview-value">{{ $grades->count() }} / {{ $registered->count() }}</div><div class="overview-label">Học phần đã công bố điểm</div></div></div>
         </section>
         <section class="filter-bar">
-          <div><div class="filter-title">Bảng điểm học kỳ</div><div class="filter-caption">Đang hiển thị toàn bộ học phần của học kỳ đã chọn</div></div>
-          <div class="filter-actions">
-            <label class="search-box"><span>⌕</span><input type="search" placeholder="Tìm mã hoặc tên học phần" /></label>
-            <select class="select-filter" aria-label="Chọn học kỳ"><option>Học kỳ 1 · 2026–2027</option><option>Học kỳ 2 · 2025–2026</option><option>Học kỳ 1 · 2025–2026</option></select>
-            <button class="export-button">↓&nbsp; Xuất bảng điểm</button>
-          </div>
+          <div><div class="filter-title">Bảng điểm học kỳ</div><div class="filter-caption">Chỉ hiện điểm đã được Phòng Đào tạo công bố.</div></div>
+          <form method="GET" action="{{ route('sinhvien.ketqua') }}" class="filter-actions">
+            <input type="hidden" name="semester_id" value="{{ $semester?->id }}">
+            <label class="search-box"><span aria-hidden="true">⌕</span><input type="search" name="q" value="{{ $query }}" aria-label="Tìm mã hoặc tên học phần" placeholder="Tìm mã hoặc tên học phần"></label>
+            <button class="export-button" type="submit">Tìm kiếm</button>
+            @if ($publishedSections->isNotEmpty())
+              <a class="student-action" href="{{ route('sinhvien.ketqua', ['semester_id' => $semester?->id, 'q' => $query, 'export' => 'csv']) }}">Tải bảng điểm CSV</a>
+            @else
+              <button type="button" class="student-action" disabled>Tải bảng điểm CSV</button>
+            @endif
+          </form>
         </section>
         <section class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th class="col-course">MÔN HỌC / LỚP HỌC PHẦN</th>
-                <th class="col-credit">TÍN CHỈ</th>
-                <th class="col-score">CHUYÊN CẦN</th>
-                <th class="col-score">GIỮA KỲ</th>
-                <th class="col-score">CUỐI KỲ</th>
-                <th class="col-total">TỔNG KẾT</th>
-                <th class="col-scale">THANG ĐIỂM 4</th>
-                <th class="col-letter">ĐIỂM CHỮ</th>
-                <th class="col-result">XẾP LOẠI</th>
+                <th class="col-course" scope="col">MÔN HỌC / LỚP HỌC PHẦN</th>
+                <th class="col-credit" scope="col">TÍN CHỈ</th>
+                <th class="col-score" scope="col">CHUYÊN CẦN</th>
+                <th class="col-score" scope="col">GIỮA KỲ</th>
+                <th class="col-score" scope="col">CUỐI KỲ</th>
+                <th class="col-total" scope="col">TỔNG KẾT</th>
+                <th class="col-scale" scope="col">THANG ĐIỂM 4</th>
+                <th class="col-letter" scope="col">ĐIỂM CHỮ</th>
+                <th class="col-result" scope="col">KẾT QUẢ</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td><div class="course-name">Lập trình Web</div><div class="course-meta">WEB302.01 · Nguyễn Minh Anh</div></td>
-                <td class="col-credit">3</td><td class="col-score"><span class="score">9.0</span></td><td class="col-score"><span class="score">8.5</span></td><td class="col-score"><span class="score">8.8</span></td><td class="col-total"><span class="score">8.7</span></td><td class="col-scale"><span class="score">4.0</span></td><td class="col-letter"><span class="grade-letter">A</span></td><td><span class="result-pass">Đạt</span></td>
-              </tr>
-              <tr>
-                <td><div class="course-name">Cơ sở dữ liệu</div><div class="course-meta">DBI202.02 · Trần Thu Hà</div></td>
-                <td class="col-credit">3</td><td class="col-score"><span class="score">8.5</span></td><td class="col-score"><span class="score">8.0</span></td><td class="col-score"><span class="score">8.2</span></td><td class="col-total"><span class="score">8.2</span></td><td class="col-scale"><span class="score">3.5</span></td><td class="col-letter"><span class="grade-letter">B+</span></td><td><span class="result-pass">Đạt</span></td>
-              </tr>
-              <tr>
-                <td><div class="course-name">Thiết kế giao diện</div><div class="course-meta">UXD201.01 · Lê Hoàng Nam</div></td>
-                <td class="col-credit">3</td><td class="col-score"><span class="score">9.5</span></td><td class="col-score"><span class="score">9.0</span></td><td class="col-score"><span class="score-muted">Chưa công bố</span></td><td class="col-total"><span class="score-muted">Chưa công bố</span></td><td class="col-scale"><span class="score-muted">Chưa công bố</span></td><td class="col-letter"><span class="score-muted">Chưa công bố</span></td><td><span class="result-pass result-pending">Chưa công bố</span></td>
-              </tr>
-              <tr>
-                <td><div class="course-name">Tiếng Anh chuyên ngành</div><div class="course-meta">ENG301.03 · Phạm Ngọc Linh</div></td>
-                <td class="col-credit">2</td><td class="col-score"><span class="score">8.0</span></td><td class="col-score"><span class="score">7.5</span></td><td class="col-score"><span class="score">8.0</span></td><td class="col-total"><span class="score">7.8</span></td><td class="col-scale"><span class="score">3.0</span></td><td class="col-letter"><span class="grade-letter">B</span></td><td><span class="result-pass">Đạt</span></td>
-              </tr>
+              @forelse ($sections as $section)
+                @php $grade = $grades->get($section->id); @endphp
+                <tr>
+                  <td><div class="course-name">{{ $section->course?->course_name }}</div><div class="course-meta">{{ $section->section_code }} · {{ $section->lecturer?->fullname ?? 'Chưa phân công' }}</div></td>
+                  <td class="col-credit">{{ $section->course?->credits ?? 0 }}</td>
+                  @if ($grade)
+                    <td class="col-score"><span class="score">{{ $formatScore($grade->attendance_score) }}</span></td>
+                    <td class="col-score"><span class="score">{{ $formatScore($grade->midterm_score) }}</span></td>
+                    <td class="col-score"><span class="score">{{ $formatScore($grade->final_exam_score) }}</span></td>
+                    <td class="col-total"><span class="score">{{ $formatScore($grade->final_score) }}</span></td>
+                    <td class="col-scale"><span class="score">{{ $formatScore($grade->gpa_score) }}</span></td>
+                    <td class="col-letter"><span class="grade-letter">{{ $grade->letter_grade ?? '—' }}</span></td>
+                    <td><span @class(['result-pass', 'result-fail' => $grade->final_score < 4])>{{ $grade->final_score >= 4 ? 'Đạt' : 'Không đạt' }}</span></td>
+                  @else
+                    <td class="col-score"><span class="score-muted">—</span></td>
+                    <td class="col-score"><span class="score-muted">—</span></td>
+                    <td class="col-score"><span class="score-muted">—</span></td>
+                    <td class="col-total"><span class="score-muted">—</span></td>
+                    <td class="col-scale"><span class="score-muted">—</span></td>
+                    <td class="col-letter"><span class="score-muted">—</span></td>
+                    <td><span class="result-pass result-pending">Chưa công bố</span></td>
+                  @endif
+                </tr>
+              @empty
+                <tr><td colspan="9">Không có học phần phù hợp.</td></tr>
+              @endforelse
             </tbody>
           </table>
-          <div class="table-footer">Hiển thị toàn bộ 4 học phần của Học kỳ 1 · 2026–2027</div>
+          <div class="table-footer">Hiển thị {{ $sections->count() }} trên {{ $registered->count() }} học phần</div>
         </section>
         <section class="summary-section">
-          <div class="summary-heading"><div class="summary-title">Tổng kết kết quả học tập</div><div class="summary-caption">Điểm trung bình, tín chỉ và xếp loại theo học kỳ và toàn khóa</div></div>
+          <div class="summary-heading"><div class="summary-title">Tổng kết học kỳ</div><div class="summary-caption">Thống kê tín chỉ và kết quả đã công bố.</div></div>
           <table class="summary-table">
-            <thead><tr><th>CHỈ SỐ</th><th>KẾT QUẢ</th></tr></thead>
+            <thead><tr><th scope="col">CHỈ SỐ</th><th scope="col">KẾT QUẢ</th></tr></thead>
             <tbody>
-              <tr><td>Điểm trung bình học kỳ (hệ 10)</td><td>8,23</td></tr>
-              <tr><td>Điểm trung bình học kỳ (hệ 4)</td><td>3,45</td></tr>
-              <tr class="section-start"><td>Điểm trung bình tích lũy (hệ 10)</td><td>8,12</td></tr>
-              <tr><td>Điểm trung bình tích lũy (hệ 4)</td><td>3,32</td></tr>
-              <tr><td>Xếp loại học lực học kỳ</td><td>Giỏi</td></tr>
-              <tr><td>Xếp loại học lực tích lũy</td><td>Giỏi</td></tr>
-              <tr class="section-start"><td>Tổng số tín chỉ đã đăng ký</td><td>112</td></tr>
-              <tr><td>Tổng số tín chỉ tích lũy</td><td>109</td></tr>
-              <tr><td>Tổng số tín chỉ đạt</td><td>106</td></tr>
-              <tr><td>Tổng số tín chỉ nợ</td><td>3</td></tr>
+              <tr><td>Tín chỉ đã đăng ký</td><td>{{ $creditTotal }}</td></tr>
+              <tr><td>Tín chỉ đã công bố điểm</td><td>{{ $publishedCredits }}</td></tr>
+              <tr><td>Tín chỉ đạt theo điểm đã công bố</td><td>{{ $passedCredits }}</td></tr>
             </tbody>
           </table>
         </section>
-        <div class="notice"><span class="notice-icon">i</span><div><strong>Lưu ý về kết quả tổng hợp</strong><br />Thang điểm 4 và xếp loại được hiển thị theo quy chế đào tạo của trường. Các chỉ số tổng kết cần được thay bằng dữ liệu và công thức chính thức của hệ thống.</div></div>
       </main>
     </div>
   </div>
+  @include('sinhvien.dialogs')
 </body>
 </html>

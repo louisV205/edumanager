@@ -45,7 +45,7 @@ class DatabaseSeeder extends Seeder
         $adminUserId = DB::table('users')->insertGetId([
             'role_id' => $adminRoleId,
             'username' => 'ADM0001',
-            'name' => 'Trần Thu Hà',
+            'name' => 'Lê Thị Thu Thủy',
             'email' => 'tran.ha@edumanager.edu.vn',
             'password' => $password,
             'role' => 'admin',
@@ -86,11 +86,11 @@ class DatabaseSeeder extends Seeder
             'updated_at' => now(),
         ]);
 
-        // Sinh viên 1 (Nguyễn An - nhân vật chính trong Figma)
+        // Sinh viên 1 (Nguyễn Hoàng An)
         $sv1UserId = DB::table('users')->insertGetId([
             'role_id' => $studentRoleId,
             'username' => '22A10001',
-            'name' => 'Nguyễn An',
+            'name' => 'Nguyễn Hoàng An',
             'email' => 'nguyen.an@student.edumanager.edu.vn',
             'password' => $password,
             'role' => 'sinh_vien',
@@ -157,7 +157,7 @@ class DatabaseSeeder extends Seeder
         $sv1Id = DB::table('students')->insertGetId([
             'user_id' => $sv1UserId,
             'student_code' => '22A10001',
-            'fullname' => 'Nguyễn An',
+            'fullname' => 'Nguyễn Hoàng An',
             'dob' => '2004-09-18',
             'gender' => 'Nam',
             'pob' => 'Hà Nội',

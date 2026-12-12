@@ -164,6 +164,9 @@ class RegistrationPeriodController extends Controller
             'start_date' => $period->start_date->format('Y-m-d\TH:i'),
             'end_date' => $period->end_date->format('Y-m-d\TH:i'),
             'status' => $period->status === 'ĐANG MỞ' ? RegistrationPeriod::OPEN : $period->status,
+            'availability' => $period->availability($gateOpen),
+            'min_credits' => $period->min_credits,
+            'max_credits' => $period->max_credits,
             'accepting_registrations' => $period->isOpen($gateOpen),
         ];
     }

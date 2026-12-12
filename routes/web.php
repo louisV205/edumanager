@@ -14,7 +14,13 @@ use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\RegistrationPeriodController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\SinhVien\DashboardController as StudentDashboardController;
+use App\Http\Controllers\SinhVien\HocPhanController;
+use App\Http\Controllers\SinhVien\HoSoController as StudentProfileController;
+use App\Http\Controllers\SinhVien\KetQuaHocTapController;
+use App\Http\Controllers\SinhVien\ThongBaoController as StudentNotificationController;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureStudent;
 use App\Models\Semester;
 
 // --- AUTHENTICATION ROUTES ---
@@ -39,29 +45,19 @@ Route::prefix('giang-vien')->name('giangvien.')->group(function () {
     Route::post('/ho-so/cap-nhat-lien-he', [GiangVienHoSoController::class, 'updateContact'])->name('hoso.update');
 });
 
-// Sinh viên demo route
-Route::get('/sinhvien/dashboard', function () {
-    return view('sinhvien-dashboard');
-});
-
-Route::get('/sinhvien/dang-ky', function () {
-    return view('sinhvien-dangky');
-});
-
-Route::get('/sinhvien/thoi-khoa-bieu', function () {
-    return view('sinhvien-thoikhoabieu');
-});
-
-Route::get('/sinhvien/thong-bao', function () {
-    return view('sinhvien-thongbao');
-});
-
-Route::get('/sinhvien/ho-so', function () {
-    return view('sinhvien-hoso');
-});
-
-Route::get('/sinhvien/ket-qua', function () {
-    return view('sinhvien-ketqua');
+// --- LUỒNG SINH VIÊN ---
+Route::middleware(['auth', EnsureStudent::class])->prefix('sinhvien')->name('sinhvien.')->group(function () {
+    Route::get('/dashboard', StudentDashboardController::class)->name('dashboard');
+    Route::get('/dang-ky', [HocPhanController::class, 'index'])->name('dangky');
+    Route::post('/dang-ky/{section}', [HocPhanController::class, 'store'])->whereNumber('section')->name('dangky.store');
+    Route::delete('/dang-ky/{section}', [HocPhanController::class, 'destroy'])->whereNumber('section')->name('dangky.destroy');
+    Route::get('/thoi-khoa-bieu', [HocPhanController::class, 'schedule'])->name('thoikhoabieu');
+    Route::get('/ket-qua', [KetQuaHocTapController::class, 'index'])->name('ketqua');
+    Route::get('/ho-so', [StudentProfileController::class, 'index'])->name('hoso');
+    Route::post('/ho-so/cap-nhat-lien-he', [StudentProfileController::class, 'updateContact'])->name('hoso.update');
+    Route::get('/thong-bao', [StudentNotificationController::class, 'index'])->name('thongbao');
+    Route::post('/thong-bao/doc/{id}', [StudentNotificationController::class, 'markRead'])->whereNumber('id')->name('thongbao.read');
+    Route::post('/thong-bao/doc-tat-ca', [StudentNotificationController::class, 'markAllRead'])->name('thongbao.readall');
 });
 
 Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.preview.')->group(function () {
