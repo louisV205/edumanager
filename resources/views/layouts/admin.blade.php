@@ -47,17 +47,17 @@
         <div>
           <div class="side-label">Không gian quản trị</div>
           <nav class="nav" aria-label="Điều hướng quản trị">
-            <a class="{{ request()->is('admin/dashboard*') ? 'active' : '' }}" href="javascript:void(0)" title="Tổng quan">
-              <span class="nav-icon">⌂</span>Tổng quan
+            <a class="{{ request()->is('admin') ? 'active' : '' }}" href="{{ route('admin.preview.dashboard') }}">
+              <span class="nav-icon">⌂</span>Dashboard
             </a>
-            <a class="{{ request()->is('admin/nguoi-dung*') ? 'active' : '' }}" href="javascript:void(0)" title="Người dùng">
-              <span class="nav-icon">♙</span>Người dùng
+            <a class="{{ request()->is('admin/nguoi-dung*') ? 'active' : '' }}" href="{{ url('/admin/nguoi-dung') }}">
+              <span class="nav-icon">♙</span>Quản lý Người dùng
             </a>
             <a class="{{ request()->is('admin/ho-so*') ? 'active' : '' }}" href="{{ url('/admin/ho-so') }}">
               <span class="nav-icon">▣</span>Hồ sơ
             </a>
-            <a class="{{ request()->is('admin/mon-hoc*') ? 'active' : '' }}" href="javascript:void(0)" title="Môn học">
-              <span class="nav-icon">▤</span>Môn học
+            <a class="{{ request()->is('admin/mon-hoc*') ? 'active' : '' }}" href="{{ url('/admin/mon-hoc') }}">
+              <span class="nav-icon">▤</span>Chương trình & Môn học
             </a>
             <a class="{{ request()->is('admin/hoc-ky*') ? 'active' : '' }}" href="{{ route('admin.hocky') }}">
               <span class="nav-icon">◷</span>Học kỳ
@@ -65,8 +65,8 @@
             <a class="{{ request()->is('admin/lop-hoc-phan*') ? 'active' : '' }}" href="{{ route('admin.lophocphan') }}">
               <span class="nav-icon">▦</span>Lớp học phần
             </a>
-            <a class="{{ request()->is('admin/dot-dang-ky*') ? 'active' : '' }}" href="javascript:void(0)" title="Đợt đăng ký">
-              <span class="nav-icon">◫</span>Đợt đăng ký
+            <a class="{{ request()->is('admin/dot-dang-ky*') ? 'active' : '' }}" href="{{ url('/admin/dot-dang-ky') }}">
+              <span class="nav-icon">◫</span>Đợt đăng ký tín chỉ
             </a>
             <a class="{{ request()->is('admin/thong-bao*') ? 'active' : '' }}" href="{{ route('admin.thongbao') }}">
               <span class="nav-icon">◉</span>Thông báo

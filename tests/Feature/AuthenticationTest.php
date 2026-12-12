@@ -75,8 +75,11 @@ class AuthenticationTest extends TestCase
         $page->assertSee('Kiểm tra email');
         $page->assertSee('d•••••@gmail.com.');
 
-        $submit = $this->withSession(['password_reset_email' => 'demo@gmail.com'])
-            ->post('/xac-minh-ma', ['otp' => '123456']);
+        $submit = $this->withSession([
+            'password_reset_email' => 'demo@gmail.com',
+            'password_reset_otp' => '123456',
+            'password_reset_expires_at' => now()->addMinutes(10)->timestamp,
+        ])->post('/xac-minh-ma', ['otp' => '123456']);
 
         $submit->assertRedirect(route('password.reset'));
     }

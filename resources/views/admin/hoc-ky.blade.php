@@ -1,6 +1,10 @@
-@extends('layouts.admin')
+@extends('layouts.admin-preview')
 
-@section('title', 'EduManager — Quản lý Học kỳ')
+@section('title', 'Quản lý Học kỳ')
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
+@endpush
 
 @section('content')
   <!-- Breadcrumb -->

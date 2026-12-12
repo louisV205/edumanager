@@ -7,11 +7,12 @@
     <title>@yield('title') · EduManager</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="{{ asset('css/admin-preview.css') }}">
+    @stack('styles')
     <script src="{{ asset('js/admin-preview.js') }}" defer></script>
 </head>
 <body>
 @php
-    $adminName = request()->user()->name;
+    $adminName = request()->user()?->name ?? session('user_name', 'Trần Thu Hà');
     $adminInitials = collect(preg_split('/\s+/', trim($adminName)))->take(-2)
         ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
     $navigation = [
@@ -26,7 +27,10 @@
         'nguoi-dung' => ['Quản lý người dùng', 'Tìm tài khoản, kiểm tra vai trò và theo dõi trạng thái truy cập.'],
         'ho-so' => ['Hồ sơ sinh viên và giảng viên', 'Tra cứu thông tin định danh, đơn vị và liên hệ.'],
         'mon-hoc' => ['Danh mục môn học', 'Quản lý mã môn, số tín chỉ và trạng thái sử dụng.'],
+        'hoc-ky' => ['Danh mục học kỳ', 'Quản lý mã, thời gian và trạng thái của từng học kỳ.'],
+        'lop-hoc-phan' => ['Quản lý lớp học phần', 'Theo dõi môn, học kỳ, giảng viên, lịch/phòng, sĩ số và trạng thái lớp.'],
         'dot-dang-ky' => ['Quản lý đợt đăng ký', 'Cấu hình thời gian và theo dõi trạng thái từng đợt.'],
+        'thong-bao' => ['Quản lý thông báo', 'Soạn nội dung, chọn phạm vi người nhận và theo dõi ngày đăng.'],
     ];
 @endphp
 <header class="topbar">
@@ -66,12 +70,21 @@
                     <span class="nav-icon" aria-hidden="true">{{ $icon }}</span>{{ $label }}
                 </a>
             @endforeach
+            <a href="{{ route('admin.hocky') }}" @class(['active' => request()->is('admin/hoc-ky*')])>
+                <span class="nav-icon" aria-hidden="true">◷</span>Học kỳ
+            </a>
+            <a href="{{ route('admin.lophocphan') }}" @class(['active' => request()->is('admin/lop-hoc-phan*')])>
+                <span class="nav-icon" aria-hidden="true">▦</span>Lớp học phần
+            </a>
+            <a href="{{ route('admin.thongbao') }}" @class(['active' => request()->is('admin/thong-bao*')])>
+                <span class="nav-icon" aria-hidden="true">◉</span>Thông báo
+            </a>
         </nav>
         <div class="sidebar-note"><strong>{{ $sidebar[$screen][0] }}</strong><p>{{ $sidebar[$screen][1] }}</p></div>
     </aside>
     <main>
         @yield('content')
-        @if (!in_array($screen, ['dashboard', 'nguoi-dung', 'ho-so', 'mon-hoc', 'dot-dang-ky'], true))
+        @if (!in_array($screen, ['dashboard', 'nguoi-dung', 'ho-so', 'mon-hoc', 'dot-dang-ky', 'hoc-ky', 'lop-hoc-phan', 'thong-bao'], true))
             <p class="preview-note">Các khối và danh mục chưa nối API đang dùng dữ liệu mẫu.</p>
         @endif
     </main>
@@ -95,5 +108,6 @@
         <button type="button" class="secondary-button" data-close>Ở lại</button><button class="primary-button">Xác nhận</button>
     </form>
 </dialog>
+@stack('scripts')
 </body>
 </html>

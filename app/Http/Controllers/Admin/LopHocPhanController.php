@@ -9,189 +9,126 @@ use App\Models\Lecturer;
 use App\Models\SectionSchedule;
 use App\Models\Semester;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class LopHocPhanController extends Controller
 {
     /**
-     * Danh sách giảng viên mẫu
-     */
-    protected function getDefaultLecturers(): array
-    {
-        return [
-            'Nguyễn Minh Anh',
-            'Nguyễn Hoàng Long',
-            'Trần Thu Hương',
-            'Phạm Đức Lâm',
-            'Trần Quốc Nam',
-        ];
-    }
-
-    /**
-     * Danh sách môn học mẫu
-     */
-    protected function getDefaultCourses(): array
-    {
-        return [
-            ['code' => 'WEB302', 'name' => 'Lập trình Web', 'credits' => 3],
-            ['code' => 'DBI202', 'name' => 'Cơ sở dữ liệu', 'credits' => 3],
-            ['code' => 'MAT101', 'name' => 'Toán cao cấp 1', 'credits' => 3],
-            ['code' => 'ENG101', 'name' => 'Tiếng Anh cơ bản', 'credits' => 2],
-            ['code' => 'PRG201', 'name' => 'Lập trình hướng đối tượng', 'credits' => 3],
-            ['code' => 'NET203', 'name' => 'Mạng máy tính', 'credits' => 3],
-            ['code' => 'SYS301', 'name' => 'Phân tích và thiết kế hệ thống', 'credits' => 3],
-            ['code' => 'STA102', 'name' => 'Xác suất thống kê', 'credits' => 2],
-        ];
-    }
-
-    /**
-     * Danh sách lớp học phần mẫu chuẩn Figma
-     */
-    protected function getDefaultSections(): array
-    {
-        return [
-            ['id' => 1,  'section_code' => 'WEB302.01', 'course_code' => 'WEB302', 'course_name' => 'Lập trình Web', 'credits' => 3, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Nguyễn Minh Anh',   'schedule_text' => 'Thứ 2 · Tiết 1–2', 'room' => 'Phòng B2-402', 'current_enrollment' => 36, 'capacity' => 40, 'status' => 'Đang mở'],
-            ['id' => 2,  'section_code' => 'DBI202.03', 'course_code' => 'DBI202', 'course_name' => 'Cơ sở dữ liệu', 'credits' => 3, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Nguyễn Hoàng Long', 'schedule_text' => 'Thứ 3 · Tiết 4–6', 'room' => 'Phòng C1-205', 'current_enrollment' => 35, 'capacity' => 40, 'status' => 'Đang mở'],
-            ['id' => 3,  'section_code' => 'MAT101.02', 'course_code' => 'MAT101', 'course_name' => 'Toán cao cấp 1', 'credits' => 3, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Trần Thu Hương',    'schedule_text' => 'Thứ 4 · Tiết 1–3', 'room' => 'Phòng A3-301', 'current_enrollment' => 42, 'capacity' => 45, 'status' => 'Đang mở'],
-            ['id' => 4,  'section_code' => 'ENG101.05', 'course_code' => 'ENG101', 'course_name' => 'Tiếng Anh cơ bản', 'credits' => 2, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Phạm Đức Lâm',      'schedule_text' => 'Thứ 5 · Tiết 7–9', 'room' => 'Phòng D1-108', 'current_enrollment' => 29, 'capacity' => 35, 'status' => 'Đang mở'],
-            ['id' => 5,  'section_code' => 'PRG201.01', 'course_code' => 'PRG201', 'course_name' => 'Lập trình hướng đối tượng', 'credits' => 3, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Nguyễn Minh Anh', 'schedule_text' => 'Thứ 6 · Tiết 1–3', 'room' => 'Phòng B2-305', 'current_enrollment' => 40, 'capacity' => 40, 'status' => 'Đang mở'],
-            ['id' => 6,  'section_code' => 'NET203.02', 'course_code' => 'NET203', 'course_name' => 'Mạng máy tính', 'credits' => 3, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Trần Quốc Nam',     'schedule_text' => 'Thứ 7 · Tiết 7–9', 'room' => 'Phòng C2-201', 'current_enrollment' => 31, 'capacity' => 40, 'status' => 'Đang mở'],
-            ['id' => 7,  'section_code' => 'SYS301.01', 'course_code' => 'SYS301', 'course_name' => 'Phân tích và thiết kế hệ thống', 'credits' => 3, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Nguyễn Hoàng Long', 'schedule_text' => 'Thứ 2 · Tiết 1–2', 'room' => 'Phòng B1-402', 'current_enrollment' => 27, 'capacity' => 35, 'status' => 'Sắp mở'],
-            ['id' => 8,  'section_code' => 'STA102.04', 'course_code' => 'STA102', 'course_name' => 'Xác suất thống kê', 'credits' => 2, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Trần Thu Hương', 'schedule_text' => 'Thứ 4 · Tiết 4–6', 'room' => 'Phòng A2-203', 'current_enrollment' => 33, 'capacity' => 40, 'status' => 'Đang mở'],
-            ['id' => 9,  'section_code' => 'WEB302.02', 'course_code' => 'WEB302', 'course_name' => 'Lập trình Web', 'credits' => 3, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Phạm Đức Lâm',      'schedule_text' => 'Thứ 5 · Tiết 1–3', 'room' => 'Phòng B2-403', 'current_enrollment' => 36, 'capacity' => 40, 'status' => 'Đang mở'],
-            ['id' => 10, 'section_code' => 'DBI202.01', 'course_code' => 'DBI202', 'course_name' => 'Cơ sở dữ liệu', 'credits' => 3, 'semester_label' => 'HK2 · 2025–2026', 'lecturer_name' => 'Nguyễn Minh Anh',   'schedule_text' => 'Thứ 6 · Tiết 4–6', 'room' => 'Phòng C1-204', 'current_enrollment' => 39, 'capacity' => 40, 'status' => 'Đã kết thúc'],
-            ['id' => 11, 'section_code' => 'WEB302.03', 'course_code' => 'WEB302', 'course_name' => 'Lập trình Web', 'credits' => 3, 'semester_label' => 'HK1 · 2026–2027', 'lecturer_name' => 'Nguyễn Hoàng Long', 'schedule_text' => 'Thứ 7 · Tiết 7–9', 'room' => 'Phòng B3-501', 'current_enrollment' => 0,  'capacity' => 40, 'status' => 'Đang mở'],
-            ['id' => 12, 'section_code' => 'MAT101.01', 'course_code' => 'MAT101', 'course_name' => 'Toán cao cấp 1', 'credits' => 3, 'semester_label' => 'HK2 · 2025–2026', 'lecturer_name' => 'Trần Thu Hương',    'schedule_text' => 'Thứ 3 · Tiết 1–3', 'room' => 'Phòng A3-302', 'current_enrollment' => 44, 'capacity' => 45, 'status' => 'Đã kết thúc'],
-        ];
-    }
-
-    /**
-     * Tải danh sách lớp học phần (ưu tiên MySQL, fallback sang Session)
-     */
-    protected function loadAllSections(): array
-    {
-        try {
-            $rows = CourseSection::with(['course', 'semester', 'lecturer', 'schedules'])
-                ->orderBy('id')
-                ->get();
-
-            if ($rows->isNotEmpty()) {
-                return $rows->map(function ($sec) {
-                    $firstSchedule = $sec->schedules->first();
-                    $scheduleText = $firstSchedule
-                        ? ($firstSchedule->day_of_week_text . ' · Tiết ' . $firstSchedule->start_period . '–' . $firstSchedule->end_period)
-                        : 'Thứ 2 · Tiết 1–3';
-                    $room = $firstSchedule ? $firstSchedule->room : 'Phòng A203';
-
-                    $semName = $sec->semester ? $sec->semester->semester_name : 'Học kỳ 1';
-                    $semShort = str_contains($semName, '2') ? 'HK2' : 'HK1';
-                    $semYear = $sec->semester ? $sec->semester->academic_year : '2026–2027';
-
-                    return [
-                        'id' => $sec->id,
-                        'section_code' => $sec->section_code,
-                        'course_code' => $sec->course->course_code ?? 'WEB302',
-                        'course_name' => $sec->course->course_name ?? 'Môn học',
-                        'credits' => $sec->course->credits ?? 3,
-                        'semester_label' => $semShort . ' · ' . $semYear,
-                        'lecturer_name' => $sec->lecturer->fullname ?? 'Chưa phân công',
-                        'schedule_text' => $scheduleText,
-                        'room' => $room,
-                        'current_enrollment' => $sec->current_enrollment,
-                        'capacity' => $sec->capacity,
-                        'status' => $sec->status,
-                    ];
-                })->all();
-            }
-        } catch (\Exception $e) {
-            // MySQL chưa bật -> sử dụng dữ liệu session dự phòng
-        }
-
-        if (!session()->has('admin_sections')) {
-            session(['admin_sections' => $this->getDefaultSections()]);
-        }
-
-        return session('admin_sections');
-    }
-
-    /**
-     * Hiển thị danh sách lớp học phần kèm tìm kiếm, lọc học kỳ/trạng thái và phân trang
+     * Hiển thị danh sách lớp học phần thật từ MySQL
      */
     public function index(Request $request)
     {
-        $userName = session('user_name', 'Trần Thu Hà');
-        $userInitials = 'TH';
-        $userRoleLabel = 'Phòng Đào tạo · Quản trị viên';
-
+        $screen = 'lop-hoc-phan';
         $keyword = trim((string) $request->query('q', ''));
-        $semesterFilter = trim((string) $request->query('semester', ''));
+        $semesterFilter = trim((string) $request->query('semester_id', ''));
         $statusFilter = trim((string) $request->query('status', ''));
 
-        $allSections = $this->loadAllSections();
+        $query = CourseSection::with(['course', 'semester', 'lecturer', 'schedules'])
+            ->orderByDesc('id');
 
-        $filtered = array_values(array_filter($allSections, function ($item) use ($keyword, $semesterFilter, $statusFilter) {
-            if ($semesterFilter !== '' && ($item['semester_label'] ?? '') !== $semesterFilter) {
-                return false;
-            }
-            if ($statusFilter !== '' && ($item['status'] ?? '') !== $statusFilter) {
-                return false;
-            }
-            if ($keyword !== '') {
-                $haystack = mb_strtolower(
-                    ($item['section_code'] ?? '') . ' ' .
-                    ($item['course_code'] ?? '') . ' ' .
-                    ($item['course_name'] ?? '') . ' ' .
-                    ($item['lecturer_name'] ?? '')
-                );
-                if (!str_contains($haystack, mb_strtolower($keyword))) {
-                    return false;
-                }
-            }
-            return true;
-        }));
+        if ($semesterFilter !== '') {
+            $query->where('semester_id', (int) $semesterFilter);
+        }
 
-        $perPage = 10;
-        $totalCount = count($filtered);
-        $totalPages = max(1, (int) ceil($totalCount / $perPage));
-        $currentPage = max(1, min((int) $request->query('page', 1), $totalPages));
-        $offset = ($currentPage - 1) * $perPage;
-        $sections = array_slice($filtered, $offset, $perPage);
+        if ($statusFilter !== '') {
+            $query->where('status', $statusFilter);
+        }
 
-        $fromItem = $totalCount > 0 ? $offset + 1 : 0;
-        $toItem = min($offset + $perPage, $totalCount);
+        if ($keyword !== '') {
+            $query->where(function ($q) use ($keyword) {
+                $q->where('section_code', 'like', "%{$keyword}%")
+                    ->orWhereHas('course', function ($sub) use ($keyword) {
+                        $sub->where('course_name', 'like', "%{$keyword}%")
+                            ->orWhere('course_code', 'like', "%{$keyword}%");
+                    })
+                    ->orWhereHas('lecturer', function ($sub) use ($keyword) {
+                        $sub->where('fullname', 'like', "%{$keyword}%");
+                    });
+            });
+        }
 
-        $lecturers = $this->getDefaultLecturers();
-        $courses = $this->getDefaultCourses();
-        $semesters = ['HK1 · 2026–2027', 'HK2 · 2026–2027', 'HK2 · 2025–2026'];
+        $paginator = $query->paginate(10)->withQueryString();
+
+        $mapSection = function (CourseSection $sec): array {
+            $firstSchedule = $sec->schedules->first();
+            $scheduleText = $firstSchedule
+                ? ($firstSchedule->day_of_week_text . ' · Tiết ' . $firstSchedule->start_period . '–' . $firstSchedule->end_period)
+                : 'Chưa xếp lịch';
+            $room = $firstSchedule ? $firstSchedule->room : 'Chưa xếp phòng';
+
+            $semesterLabel = $sec->semester
+                ? ($sec->semester->semester_code)
+                : 'Chưa gắn học kỳ';
+
+            return [
+                'id' => $sec->id,
+                'section_code' => $sec->section_code,
+                'course_id' => $sec->course_id,
+                'course_code' => $sec->course->course_code ?? '',
+                'course_name' => $sec->course->course_name ?? 'Học phần',
+                'credits' => $sec->course->credits ?? 0,
+                'semester_id' => $sec->semester_id,
+                'semester_label' => $semesterLabel,
+                'lecturer_id' => $sec->lecturer_id,
+                'lecturer_name' => $sec->lecturer->fullname ?? 'Chưa phân công',
+                'schedule_text' => $scheduleText,
+                'room' => $room,
+                'current_enrollment' => $sec->current_enrollment,
+                'capacity' => $sec->capacity,
+                'status' => $sec->status,
+            ];
+        };
+
+        $sections = $paginator->getCollection()->map($mapSection)->all();
+
+        // Danh sách rút gọn để JS kiểm tra xung đột lịch trực tiếp trên modal
+        $allSections = CourseSection::with(['lecturer', 'schedules'])
+            ->get()
+            ->map(function (CourseSection $sec) {
+                $sch = $sec->schedules->first();
+                return [
+                    'id' => $sec->id,
+                    'section_code' => $sec->section_code,
+                    'semester_id' => $sec->semester_id,
+                    'lecturer_id' => $sec->lecturer_id,
+                    'lecturer_name' => $sec->lecturer->fullname ?? '',
+                    'schedule_text' => $sch ? ($sch->day_of_week_text . ' · Tiết ' . $sch->start_period . '–' . $sch->end_period) : '',
+                    'room' => $sch?->room ?? '',
+                ];
+            })->all();
+
+        $totalCount = $paginator->total();
+        $totalPages = max(1, $paginator->lastPage());
+        $currentPage = $paginator->currentPage();
+        $fromItem = $paginator->firstItem() ?? 0;
+        $toItem = $paginator->lastItem() ?? 0;
+
+        $courses = Course::orderBy('course_code')->get();
+        $semesters = Semester::orderByDesc('start_date')->get();
+        $lecturers = Lecturer::orderBy('fullname')->get();
+
         $scheduleOptions = [
-            'Thứ 2 · Tiết 1–2',
-            'Thứ 2 · Tiết 1–3',
-            'Thứ 3 · Tiết 4–6',
-            'Thứ 4 · Tiết 1–3',
-            'Thứ 4 · Tiết 4–6',
-            'Thứ 5 · Tiết 1–3',
-            'Thứ 5 · Tiết 7–9',
-            'Thứ 6 · Tiết 1–3',
-            'Thứ 6 · Tiết 4–6',
-            'Thứ 7 · Tiết 7–9',
+            'Thứ Hai · Tiết 1–3',
+            'Thứ Hai · Tiết 4–6',
+            'Thứ Ba · Tiết 1–3',
+            'Thứ Ba · Tiết 7–9',
+            'Thứ Tư · Tiết 4–6',
+            'Thứ Năm · Tiết 4–6',
+            'Thứ Năm · Tiết 7–9',
+            'Thứ Sáu · Tiết 1–3',
+            'Thứ Sáu · Tiết 4–6',
+            'Thứ Bảy · Tiết 7–9',
         ];
-        $roomOptions = [
-            'Phòng B2-402',
-            'Phòng C1-205',
-            'Phòng A3-301',
-            'Phòng D1-108',
-            'Phòng B2-305',
-            'Phòng C2-201',
-            'Phòng B1-402',
-            'Phòng A2-203',
-            'Phòng B2-403',
-            'Phòng C1-204',
-            'Phòng B3-501',
-        ];
+
+        $dbRooms = SectionSchedule::distinct()->pluck('room')->filter()->values()->all();
+        $roomOptions = array_values(array_unique(array_merge($dbRooms, [
+            'Phòng A101', 'Phòng A201', 'Phòng A203', 'Phòng B101', 'Phòng B105',
+            'Phòng B201', 'Phòng B3-501', 'Phòng C1-204', 'Phòng C301', 'Phòng C302',
+        ])));
 
         return view('admin.lop-hoc-phan', compact(
-            'userName',
-            'userInitials',
-            'userRoleLabel',
+            'screen',
             'sections',
             'allSections',
             'keyword',
@@ -202,252 +139,276 @@ class LopHocPhanController extends Controller
             'currentPage',
             'fromItem',
             'toItem',
-            'lecturers',
             'courses',
             'semesters',
+            'lecturers',
             'scheduleOptions',
             'roomOptions'
         ));
     }
 
     /**
-     * Tạo lớp học phần mới
+     * Tạo lớp học phần mới và lưu vào MySQL (kiểm tra trùng mã lớp & xung đột lịch)
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'section_code' => 'required|string|max:30',
-            'course_code' => 'required|string|max:20',
-            'semester_label' => 'required|string|max:40',
-            'lecturer_name' => 'required|string|max:100',
+            'section_code' => ['required', 'string', 'max:30', Rule::unique('course_sections', 'section_code')],
+            'course_id' => 'required|exists:courses,id',
+            'semester_id' => 'required|exists:semesters,id',
+            'lecturer_id' => 'nullable|exists:lecturers,id',
             'schedule_text' => 'required|string|max:60',
-            'room' => 'required|string|max:40',
+            'room' => 'required|string|max:50',
+            'capacity' => 'required|integer|min:10|max:200',
+            'status' => 'required|in:Đang mở,Sắp mở,Đã kết thúc',
+        ], [
+            'section_code.unique' => 'Mã lớp học phần này đã tồn tại.',
+            'course_id.exists' => 'Môn học không hợp lệ.',
+            'semester_id.exists' => 'Học kỳ không hợp lệ.',
+        ]);
+
+        $sectionCode = strtoupper(trim($validated['section_code']));
+        [$dayText, $dayNum, $pStart, $pEnd, $startTime, $endTime] = $this->parseScheduleText($validated['schedule_text']);
+
+        if ($conflict = $this->findScheduleConflict(
+            null,
+            (int) $validated['semester_id'],
+            !empty($validated['lecturer_id']) ? (int) $validated['lecturer_id'] : null,
+            $dayNum,
+            $pStart,
+            $pEnd,
+            trim($validated['room'])
+        )) {
+            return back()->withInput()->withErrors(['schedule' => $conflict]);
+        }
+
+        DB::transaction(function () use ($sectionCode, $validated, $dayText, $dayNum, $pStart, $pEnd, $startTime, $endTime) {
+            $sec = CourseSection::create([
+                'course_id' => (int) $validated['course_id'],
+                'semester_id' => (int) $validated['semester_id'],
+                'lecturer_id' => !empty($validated['lecturer_id']) ? (int) $validated['lecturer_id'] : null,
+                'section_code' => $sectionCode,
+                'capacity' => (int) $validated['capacity'],
+                'current_enrollment' => 0,
+                'status' => $validated['status'],
+                'grade_status' => 'Chưa nhập',
+            ]);
+
+            SectionSchedule::create([
+                'section_id' => $sec->id,
+                'day_of_week' => $dayNum,
+                'day_of_week_text' => $dayText,
+                'start_period' => $pStart,
+                'end_period' => $pEnd,
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'room' => trim($validated['room']),
+            ]);
+        });
+
+        return redirect()->route('admin.lophocphan')
+            ->with('success', "Đã tạo lớp học phần {$sectionCode} thành công vào cơ sở dữ liệu.");
+    }
+
+    /**
+     * Chỉnh sửa thông tin lớp học phần trong MySQL
+     */
+    public function update(Request $request, $id)
+    {
+        $sec = CourseSection::findOrFail($id);
+
+        $validated = $request->validate([
+            'lecturer_id' => 'nullable|exists:lecturers,id',
+            'schedule_text' => 'required|string|max:60',
+            'room' => 'required|string|max:50',
             'capacity' => 'required|integer|min:10|max:200',
             'status' => 'required|in:Đang mở,Sắp mở,Đã kết thúc',
         ]);
 
-        $sectionCode = strtoupper(trim($validated['section_code']));
-        $courseInfo = collect($this->getDefaultCourses())->firstWhere('code', $validated['course_code'])
-            ?? ['code' => $validated['course_code'], 'name' => 'Học phần ' . $validated['course_code'], 'credits' => 3];
-
-        try {
-            $course = Course::where('course_code', $courseInfo['code'])->first();
-            $semester = Semester::first();
-            $lecturer = Lecturer::where('fullname', $validated['lecturer_name'])->first();
-
-            if ($course && $semester) {
-                $sec = CourseSection::updateOrCreate(
-                    ['section_code' => $sectionCode],
-                    [
-                        'course_id' => $course->id,
-                        'semester_id' => $semester->id,
-                        'lecturer_id' => $lecturer?->id,
-                        'capacity' => (int) $validated['capacity'],
-                        'current_enrollment' => 0,
-                        'status' => $validated['status'],
-                        'grade_status' => 'Chưa nhập',
-                    ]
-                );
-                [$dayText, $dayNum, $pStart, $pEnd] = $this->parseScheduleText($validated['schedule_text']);
-                SectionSchedule::updateOrCreate(
-                    ['section_id' => $sec->id],
-                    [
-                        'day_of_week' => $dayNum,
-                        'day_of_week_text' => $dayText,
-                        'start_period' => $pStart,
-                        'end_period' => $pEnd,
-                        'room' => $validated['room'],
-                    ]
-                );
-            }
-        } catch (\Exception $e) {
-            // Fallback session
+        if ((int) $validated['capacity'] < (int) $sec->current_enrollment) {
+            return back()->withErrors([
+                'capacity' => "Sĩ số tối đa ({$validated['capacity']}) không được nhỏ hơn số sinh viên đã đăng ký ({$sec->current_enrollment}).",
+            ]);
         }
 
-        $list = session('admin_sections', $this->getDefaultSections());
-        $maxId = empty($list) ? 0 : max(array_column($list, 'id'));
-        array_unshift($list, [
-            'id' => $maxId + 1,
-            'section_code' => $sectionCode,
-            'course_code' => $courseInfo['code'],
-            'course_name' => $courseInfo['name'],
-            'credits' => $courseInfo['credits'],
-            'semester_label' => $validated['semester_label'],
-            'lecturer_name' => $validated['lecturer_name'],
-            'schedule_text' => $validated['schedule_text'],
-            'room' => $validated['room'],
-            'current_enrollment' => 0,
-            'capacity' => (int) $validated['capacity'],
-            'status' => $validated['status'],
-        ]);
-        session(['admin_sections' => $list]);
+        [$dayText, $dayNum, $pStart, $pEnd, $startTime, $endTime] = $this->parseScheduleText($validated['schedule_text']);
+
+        if ($conflict = $this->findScheduleConflict(
+            $sec->id,
+            $sec->semester_id,
+            !empty($validated['lecturer_id']) ? (int) $validated['lecturer_id'] : null,
+            $dayNum,
+            $pStart,
+            $pEnd,
+            trim($validated['room'])
+        )) {
+            return back()->withErrors(['schedule' => $conflict]);
+        }
+
+        DB::transaction(function () use ($sec, $validated, $dayText, $dayNum, $pStart, $pEnd, $startTime, $endTime) {
+            $sec->update([
+                'lecturer_id' => !empty($validated['lecturer_id']) ? (int) $validated['lecturer_id'] : null,
+                'capacity' => (int) $validated['capacity'],
+                'status' => $validated['status'],
+            ]);
+
+            SectionSchedule::updateOrCreate(
+                ['section_id' => $sec->id],
+                [
+                    'day_of_week' => $dayNum,
+                    'day_of_week_text' => $dayText,
+                    'start_period' => $pStart,
+                    'end_period' => $pEnd,
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                    'room' => trim($validated['room']),
+                ]
+            );
+        });
 
         return redirect()->route('admin.lophocphan')
-            ->with('success', "Đã tạo lớp học phần {$sectionCode} thành công.");
+            ->with('success', "Đã cập nhật thông tin lớp học phần {$sec->section_code}.");
     }
 
     /**
-     * Chỉnh sửa thông tin lớp học phần
-     */
-    public function update(Request $request, $id)
-    {
-        $validated = $request->validate([
-            'lecturer_name' => 'required|string|max:100',
-            'schedule_text' => 'required|string|max:60',
-            'room' => 'required|string|max:40',
-            'capacity' => 'nullable|integer|min:10|max:200',
-            'status' => 'nullable|in:Đang mở,Sắp mở,Đã kết thúc',
-        ]);
-
-        try {
-            $sec = CourseSection::find($id);
-            if ($sec) {
-                $lecturer = Lecturer::where('fullname', $validated['lecturer_name'])->first();
-                $sec->lecturer_id = $lecturer?->id;
-                if (!empty($validated['capacity'])) {
-                    $sec->capacity = (int) $validated['capacity'];
-                }
-                if (!empty($validated['status'])) {
-                    $sec->status = $validated['status'];
-                }
-                $sec->save();
-
-                [$dayText, $dayNum, $pStart, $pEnd] = $this->parseScheduleText($validated['schedule_text']);
-                SectionSchedule::updateOrCreate(
-                    ['section_id' => $sec->id],
-                    [
-                        'day_of_week' => $dayNum,
-                        'day_of_week_text' => $dayText,
-                        'start_period' => $pStart,
-                        'end_period' => $pEnd,
-                        'room' => $validated['room'],
-                    ]
-                );
-            }
-        } catch (\Exception $e) {
-            // Fallback session
-        }
-
-        $list = session('admin_sections', $this->getDefaultSections());
-        $updatedCode = '';
-        foreach ($list as &$item) {
-            if ((int) $item['id'] === (int) $id) {
-                $item['lecturer_name'] = $validated['lecturer_name'];
-                $item['schedule_text'] = $validated['schedule_text'];
-                $item['room'] = $validated['room'];
-                if (!empty($validated['capacity'])) {
-                    $item['capacity'] = (int) $validated['capacity'];
-                }
-                if (!empty($validated['status'])) {
-                    $item['status'] = $validated['status'];
-                }
-                $updatedCode = $item['section_code'];
-                break;
-            }
-        }
-        session(['admin_sections' => $list]);
-
-        return redirect()->route('admin.lophocphan')
-            ->with('success', "Đã cập nhật thông tin lớp học phần {$updatedCode}.");
-    }
-
-    /**
-     * Phân công giảng viên và lịch học cho lớp học phần
+     * Phân công giảng viên và lịch học cho lớp học phần (có kiểm tra trùng lịch)
      */
     public function assign(Request $request, $id)
     {
+        $sec = CourseSection::findOrFail($id);
+
         $validated = $request->validate([
-            'lecturer_name' => 'required|string|max:100',
+            'lecturer_id' => 'required|exists:lecturers,id',
             'schedule_text' => 'required|string|max:60',
-            'room' => 'required|string|max:40',
+            'room' => 'required|string|max:50',
         ]);
 
-        try {
-            $sec = CourseSection::find($id);
-            if ($sec) {
-                $lecturer = Lecturer::where('fullname', $validated['lecturer_name'])->first();
-                $sec->lecturer_id = $lecturer?->id;
-                $sec->save();
+        [$dayText, $dayNum, $pStart, $pEnd, $startTime, $endTime] = $this->parseScheduleText($validated['schedule_text']);
 
-                [$dayText, $dayNum, $pStart, $pEnd] = $this->parseScheduleText($validated['schedule_text']);
-                SectionSchedule::updateOrCreate(
-                    ['section_id' => $sec->id],
-                    [
-                        'day_of_week' => $dayNum,
-                        'day_of_week_text' => $dayText,
-                        'start_period' => $pStart,
-                        'end_period' => $pEnd,
-                        'room' => $validated['room'],
-                    ]
-                );
-            }
-        } catch (\Exception $e) {
-            // Fallback session
+        if ($conflict = $this->findScheduleConflict(
+            $sec->id,
+            $sec->semester_id,
+            (int) $validated['lecturer_id'],
+            $dayNum,
+            $pStart,
+            $pEnd,
+            trim($validated['room'])
+        )) {
+            return back()->withErrors(['schedule' => $conflict]);
         }
 
-        $list = session('admin_sections', $this->getDefaultSections());
-        $assignedCode = '';
-        foreach ($list as &$item) {
-            if ((int) $item['id'] === (int) $id) {
-                $item['lecturer_name'] = $validated['lecturer_name'];
-                $item['schedule_text'] = $validated['schedule_text'];
-                $item['room'] = $validated['room'];
-                $assignedCode = $item['section_code'];
-                break;
-            }
-        }
-        session(['admin_sections' => $list]);
+        $lecturer = Lecturer::findOrFail($validated['lecturer_id']);
+
+        DB::transaction(function () use ($sec, $lecturer, $validated, $dayText, $dayNum, $pStart, $pEnd, $startTime, $endTime) {
+            $sec->lecturer_id = $lecturer->id;
+            $sec->save();
+
+            SectionSchedule::updateOrCreate(
+                ['section_id' => $sec->id],
+                [
+                    'day_of_week' => $dayNum,
+                    'day_of_week_text' => $dayText,
+                    'start_period' => $pStart,
+                    'end_period' => $pEnd,
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                    'room' => trim($validated['room']),
+                ]
+            );
+        });
 
         return redirect()->route('admin.lophocphan')
-            ->with('success', "Đã phân công giảng viên {$validated['lecturer_name']} cho lớp {$assignedCode}.");
+            ->with('success', "Đã phân công giảng viên {$lecturer->fullname} cho lớp {$sec->section_code}.");
     }
 
     /**
-     * Xóa lớp học phần
+     * Xóa lớp học phần (kiểm tra ràng buộc sinh viên đã đăng ký & bảng điểm)
      */
     public function destroy($id)
     {
-        try {
-            $sec = CourseSection::find($id);
-            if ($sec) {
-                $sec->delete();
-            }
-        } catch (\Exception $e) {
-            // Fallback session
+        $sec = CourseSection::findOrFail($id);
+
+        if ($sec->enrollments()->where('status', 'Đã đăng ký')->exists()) {
+            return redirect()->route('admin.lophocphan')
+                ->withErrors(['delete' => "Không thể xóa lớp {$sec->section_code} vì đã có sinh viên đăng ký học."]);
         }
 
-        $list = session('admin_sections', $this->getDefaultSections());
-        $list = array_values(array_filter($list, fn ($item) => (int) $item['id'] !== (int) $id));
-        session(['admin_sections' => $list]);
+        if ($sec->grades()->exists()) {
+            return redirect()->route('admin.lophocphan')
+                ->withErrors(['delete' => "Không thể xóa lớp {$sec->section_code} vì đã phát sinh dữ liệu điểm."]);
+        }
+
+        $code = $sec->section_code;
+        $sec->delete();
 
         return redirect()->route('admin.lophocphan')
-            ->with('success', 'Đã gỡ lớp học phần khỏi danh sách mở.');
+            ->with('success', "Đã gỡ lớp học phần {$code} khỏi cơ sở dữ liệu.");
+    }
+
+    /**
+     * Kiểm tra trùng lịch giảng viên hoặc trùng phòng học trong cùng học kỳ
+     */
+    protected function findScheduleConflict(?int $ignoreSectionId, int $semesterId, ?int $lecturerId, int $dayOfWeek, int $startPeriod, int $endPeriod, string $room): ?string
+    {
+        $conflicts = SectionSchedule::with('section')
+            ->where('day_of_week', $dayOfWeek)
+            ->where('start_period', '<=', $endPeriod)
+            ->where('end_period', '>=', $startPeriod)
+            ->whereHas('section', function ($q) use ($semesterId, $ignoreSectionId) {
+                $q->where('semester_id', $semesterId);
+                if ($ignoreSectionId !== null) {
+                    $q->where('id', '!=', $ignoreSectionId);
+                }
+            })
+            ->get();
+
+        foreach ($conflicts as $other) {
+            if ($lecturerId && (int) $other->section->lecturer_id === $lecturerId) {
+                return "Xung đột lịch giảng viên: Giảng viên đã có lịch dạy lớp {$other->section->section_code} cùng khung giờ.";
+            }
+            if (mb_strtolower($other->room) === mb_strtolower($room)) {
+                return "Xung đột phòng học: {$room} đã được sử dụng cho lớp {$other->section->section_code} cùng khung giờ.";
+            }
+        }
+
+        return null;
     }
 
     protected function parseScheduleText(string $text): array
     {
         $dayMap = [
-            'Thứ 2' => 2,
-            'Thứ 3' => 3,
-            'Thứ 4' => 4,
-            'Thứ 5' => 5,
-            'Thứ 6' => 6,
-            'Thứ 7' => 7,
-            'Chủ Nhật' => 8,
+            'Thứ Hai' => [2, 'Thứ Hai'],
+            'Thứ 2' => [2, 'Thứ Hai'],
+            'Thứ Ba' => [3, 'Thứ Ba'],
+            'Thứ 3' => [3, 'Thứ Ba'],
+            'Thứ Tư' => [4, 'Thứ Tư'],
+            'Thứ 4' => [4, 'Thứ Tư'],
+            'Thứ Năm' => [5, 'Thứ Năm'],
+            'Thứ 5' => [5, 'Thứ Năm'],
+            'Thứ Sáu' => [6, 'Thứ Sáu'],
+            'Thứ 6' => [6, 'Thứ Sáu'],
+            'Thứ Bảy' => [7, 'Thứ Bảy'],
+            'Thứ 7' => [7, 'Thứ Bảy'],
+            'Chủ Nhật' => [8, 'Chủ Nhật'],
         ];
-        $dayText = 'Thứ 2';
+
         $dayNum = 2;
-        foreach ($dayMap as $label => $num) {
-            if (str_contains($text, $label)) {
-                $dayText = $label;
+        $dayText = 'Thứ Hai';
+        foreach ($dayMap as $key => [$num, $label]) {
+            if (mb_stripos($text, $key) !== false) {
                 $dayNum = $num;
+                $dayText = $label;
                 break;
             }
         }
-        preg_match('/(\d+)\D+(\d+)/', $text, $m);
+
+        preg_match('/Tiết\s*(\d+)\D+(\d+)/u', $text, $m);
         $pStart = isset($m[1]) ? (int) $m[1] : 1;
         $pEnd = isset($m[2]) ? (int) $m[2] : 3;
 
-        return [$dayText, $dayNum, $pStart, $pEnd];
+        $startTime = $pStart >= 7 ? '13:00' : ($pStart >= 4 ? '09:45' : '07:00');
+        $endTime = $pEnd >= 7 ? '15:30' : ($pEnd >= 4 ? '12:15' : '09:30');
+
+        return [$dayText, $dayNum, $pStart, $pEnd, $startTime, $endTime];
     }
 }

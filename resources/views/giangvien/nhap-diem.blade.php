@@ -115,6 +115,10 @@
                 CUỐI KỲ
                 <span class="col-score-sub">0–10</span>
               </th>
+              <th class="col-score-head" style="width: 100px;">
+                TỔNG KẾT
+                <span class="col-score-sub">Hệ 10 / Chữ</span>
+              </th>
               <th style="min-width: 140px;">CẬP NHẬT</th>
             </tr>
           </thead>
@@ -156,7 +160,14 @@
                          name="grades[{{ $sv['id'] }}][final_exam]" 
                          value="{{ $sv['final_exam'] }}" 
                          class="score-input" 
-                         placeholder="—" />
+                         placeholder="—"
+                         @disabled(!empty($sv['is_locked']) || !empty($currentClass['is_locked'])) />
+                </td>
+                <td style="text-align: center; font-weight: 700; color: #17324d;">
+                  {{ $sv['final_score'] ?? '—' }}
+                  @if(($sv['letter_grade'] ?? '—') !== '—')
+                    <span style="display:inline-block; margin-left:4px; padding:2px 6px; border-radius:5px; background:#e8f1f8; color:#245b8f; font-size:11px;">{{ $sv['letter_grade'] }}</span>
+                  @endif
                 </td>
                 <td>
                   @if($sv['status'] === 'saved')
@@ -173,7 +184,7 @@
               </tr>
             @empty
               <tr>
-                <td colspan="6" style="text-align: center; padding: 30px; color: #7b8794;">
+                <td colspan="7" style="text-align: center; padding: 30px; color: #7b8794;">
                   Không tìm thấy sinh viên nào theo điều kiện tìm kiếm.
                 </td>
               </tr>

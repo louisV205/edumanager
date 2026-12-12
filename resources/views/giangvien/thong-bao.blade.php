@@ -96,6 +96,7 @@
 
     <!-- Cột phải: Khung xem chi tiết thông báo được chọn -->
     <div class="notice-detail-container">
+      @if($selectedNotice)
       <div class="notice-detail-card">
         <span class="notice-detail-tag">{{ $selectedNotice['tag'] ?? 'Thông báo' }}</span>
         <h2 class="notice-detail-title">{{ $selectedNotice['title'] }}</h2>
@@ -145,6 +146,11 @@
           Thông báo đã đọc vẫn được giữ lại. Dùng tab Lưu trữ để dọn danh sách khi cần.
         </div>
       </div>
+      @else
+      <div class="notice-detail-card" style="text-align:center; padding:48px 24px; color:#7b8794;">
+        Chưa có thông báo nào để hiển thị.
+      </div>
+      @endif
     </div>
   </div>
 @endsection

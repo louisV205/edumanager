@@ -2,72 +2,143 @@
 
 namespace Tests\Feature;
 
+use App\Models\Course;
+use App\Models\CourseSection;
+use App\Models\Lecturer;
+use App\Models\Role;
+use App\Models\SectionSchedule;
+use App\Models\Semester;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AdminLopHocPhanTest extends TestCase
 {
-    public function test_section_index_displays_data(): void
+    use RefreshDatabase;
+
+    protected Semester $semester;
+    protected Course $course;
+    protected Lecturer $lecturer1;
+    protected Lecturer $lecturer2;
+    protected CourseSection $section1;
+    protected CourseSection $section2;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $role = Role::create(['name' => 'giang_vien', 'display_name' => 'Giảng viên']);
+
+        $u1 = User::create([
+            'role_id' => $role->id, 'username' => 'gv.minhanh', 'name' => 'Nguyễn Minh Anh',
+            'email' => 'gv1@huce.edu.vn', 'password' => Hash::make('password'), 'role' => 'giang_vien', 'is_active' => true,
+        ]);
+        $this->lecturer1 = Lecturer::create([
+            'user_id' => $u1->id, 'lecturer_code' => 'GV001', 'fullname' => 'Nguyễn Minh Anh', 'status' => 'Đang công tác',
+        ]);
+
+        $u2 = User::create([
+            'role_id' => $role->id, 'username' => 'gv.thuha', 'name' => 'Trần Thu Hà',
+            'email' => 'gv2@huce.edu.vn', 'password' => Hash::make('password'), 'role' => 'giang_vien', 'is_active' => true,
+        ]);
+        $this->lecturer2 = Lecturer::create([
+            'user_id' => $u2->id, 'lecturer_code' => 'GV002', 'fullname' => 'Trần Thu Hà', 'status' => 'Đang công tác',
+        ]);
+
+        $this->semester = Semester::create([
+            'semester_code' => 'HK1-2026-2027', 'semester_name' => 'Học kỳ 1', 'academic_year' => '2026–2027',
+            'start_date' => '2026-09-01', 'end_date' => '2027-01-18', 'status' => 'Đang diễn ra', 'is_active' => true,
+        ]);
+
+        $this->course = Course::create(['course_code' => 'WEB302', 'course_name' => 'Lập trình Web', 'credits' => 3]);
+
+        $this->section1 = CourseSection::create([
+            'course_id' => $this->course->id, 'semester_id' => $this->semester->id, 'lecturer_id' => $this->lecturer1->id,
+            'section_code' => 'WEB302.01', 'capacity' => 40, 'current_enrollment' => 10, 'status' => 'Đang mở',
+        ]);
+        SectionSchedule::create([
+            'section_id' => $this->section1->id, 'day_of_week' => 2, 'day_of_week_text' => 'Thứ Hai',
+            'start_period' => 1, 'end_period' => 3, 'room' => 'Phòng A203',
+        ]);
+
+        $this->section2 = CourseSection::create([
+            'course_id' => $this->course->id, 'semester_id' => $this->semester->id, 'lecturer_id' => $this->lecturer2->id,
+            'section_code' => 'WEB302.02', 'capacity' => 40, 'current_enrollment' => 0, 'status' => 'Sắp mở',
+        ]);
+        SectionSchedule::create([
+            'section_id' => $this->section2->id, 'day_of_week' => 4, 'day_of_week_text' => 'Thứ Tư',
+            'start_period' => 4, 'end_period' => 6, 'room' => 'Phòng B105',
+        ]);
+    }
+
+    public function test_section_index_displays_real_database_data(): void
     {
         $response = $this->get('/admin/lop-hoc-phan');
         $response->assertStatus(200);
-        $response->assertSee('Lớp học phần');
         $response->assertSee('WEB302.01');
-        $response->assertSee('Tạo lớp học phần');
-        $response->assertSee('Phân công giảng viên và lịch');
+        $response->assertSee('WEB302.02');
+        $response->assertSee('Nguyễn Minh Anh');
     }
 
     public function test_section_search_and_filters_work(): void
     {
-        $search = $this->get('/admin/lop-hoc-phan?q=DBI202.03');
+        $search = $this->get('/admin/lop-hoc-phan?q=WEB302.01');
         $search->assertStatus(200);
-        $search->assertSee('DBI202.03');
+        $search->assertSee('WEB302.01');
         $search->assertSee('Tổng: <strong>1 lớp</strong>', false);
 
         $status = $this->get('/admin/lop-hoc-phan?status=' . urlencode('Sắp mở'));
         $status->assertStatus(200);
-        $status->assertSee('SYS301.01');
+        $status->assertSee('WEB302.02');
         $status->assertSee('Tổng: <strong>1 lớp</strong>', false);
     }
 
-    public function test_create_update_assign_delete_section_crud(): void
+    public function test_schedule_conflict_is_blocked_and_crud_succeeds(): void
     {
-        // Create
+        // Cố tạo lớp trùng lịch giảng viên 1 (Thứ Hai Tiết 1-3) -> phải bị chặn
+        $conflict = $this->post('/admin/lop-hoc-phan', [
+            'section_code' => 'WEB302.99',
+            'course_id' => $this->course->id,
+            'semester_id' => $this->semester->id,
+            'lecturer_id' => $this->lecturer1->id,
+            'schedule_text' => 'Thứ Hai · Tiết 1–3',
+            'room' => 'Phòng C301',
+            'capacity' => 40,
+            'status' => 'Đang mở',
+        ]);
+        $conflict->assertSessionHasErrors('schedule');
+        $this->assertDatabaseMissing('course_sections', ['section_code' => 'WEB302.99']);
+
+        // Tạo lớp không trùng lịch -> thành công
         $create = $this->post('/admin/lop-hoc-phan', [
-            'section_code' => 'WEB302.09',
-            'course_code' => 'WEB302',
-            'semester_label' => 'HK1 · 2026–2027',
-            'lecturer_name' => 'Nguyễn Hoàng Long',
-            'schedule_text' => 'Thứ 7 · Tiết 7–9',
+            'section_code' => 'WEB302.03',
+            'course_id' => $this->course->id,
+            'semester_id' => $this->semester->id,
+            'lecturer_id' => $this->lecturer1->id,
+            'schedule_text' => 'Thứ Bảy · Tiết 7–9',
             'room' => 'Phòng B3-501',
             'capacity' => 40,
             'status' => 'Đang mở',
         ]);
         $create->assertRedirect(route('admin.lophocphan'));
-        $create->assertSessionHas('success');
+        $this->assertDatabaseHas('course_sections', ['section_code' => 'WEB302.03']);
 
-        // Update
-        $update = $this->put('/admin/lop-hoc-phan/1', [
-            'lecturer_name' => 'Nguyễn Minh Anh',
-            'schedule_text' => 'Thứ 2 · Tiết 1–2',
-            'room' => 'Phòng B2-402',
-            'capacity' => 45,
-            'status' => 'Đang mở',
-        ]);
-        $update->assertRedirect(route('admin.lophocphan'));
-        $update->assertSessionHas('success');
-
-        // Assign lecturer & schedule
-        $assign = $this->post('/admin/lop-hoc-phan/9/phan-cong', [
-            'lecturer_name' => 'Nguyễn Hoàng Long',
-            'schedule_text' => 'Thứ 7 · Tiết 7–9',
-            'room' => 'Phòng B3-501',
+        // Phân công giảng viên 2 sang Thứ Sáu Tiết 1-3 cho section2
+        $assign = $this->post('/admin/lop-hoc-phan/' . $this->section2->id . '/phan-cong', [
+            'lecturer_id' => $this->lecturer2->id,
+            'schedule_text' => 'Thứ Sáu · Tiết 1–3',
+            'room' => 'Phòng C1-204',
         ]);
         $assign->assertRedirect(route('admin.lophocphan'));
-        $assign->assertSessionHas('success');
+        $this->assertDatabaseHas('section_schedules', [
+            'section_id' => $this->section2->id,
+            'room' => 'Phòng C1-204',
+        ]);
 
-        // Delete
-        $delete = $this->delete('/admin/lop-hoc-phan/10');
+        // Xóa section2 (chưa có SV đăng ký)
+        $delete = $this->delete('/admin/lop-hoc-phan/' . $this->section2->id);
         $delete->assertRedirect(route('admin.lophocphan'));
-        $delete->assertSessionHas('success');
+        $this->assertDatabaseMissing('course_sections', ['id' => $this->section2->id]);
     }
 }

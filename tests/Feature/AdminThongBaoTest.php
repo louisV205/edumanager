@@ -2,19 +2,52 @@
 
 namespace Tests\Feature;
 
+use App\Models\Notification;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AdminThongBaoTest extends TestCase
 {
-    public function test_notification_index_displays_popups_and_draft_publish_action(): void
+    use RefreshDatabase;
+
+    protected Notification $lecturerNotice;
+    protected Notification $draftNotice;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->lecturerNotice = Notification::create([
+            'title' => 'Lịch khóa điểm giữa kỳ',
+            'content' => 'Giảng viên hoàn tất điểm thành phần.',
+            'scope' => 'Giảng viên',
+            'status' => 'Đã thông báo',
+            'published_at' => now(),
+        ]);
+
+        Notification::create([
+            'title' => 'Nhắc sinh viên hoàn tất học phí',
+            'content' => 'Sinh viên kiểm tra công nợ.',
+            'scope' => 'Sinh viên',
+            'status' => 'Đã thông báo',
+            'published_at' => now(),
+        ]);
+
+        $this->draftNotice = Notification::create([
+            'title' => 'Thông báo lịch nghỉ lễ',
+            'content' => 'Bản nháp lịch nghỉ lễ.',
+            'scope' => 'Toàn trường',
+            'status' => 'Bản nháp',
+            'published_at' => null,
+        ]);
+    }
+
+    public function test_notification_index_displays_real_database_data(): void
     {
         $response = $this->get('/admin/thong-bao');
         $response->assertStatus(200);
-        $response->assertSee('Lọc theo phạm vi');
-        $response->assertSee('Lọc theo trạng thái');
-        $response->assertSee('Thao tác thông báo');
-        $response->assertSee('Lên lịch phát hành');
-        $response->assertSee('Lưu bản nháp');
+        $response->assertSee('Lịch khóa điểm giữa kỳ');
+        $response->assertSee('Thông báo lịch nghỉ lễ');
         $response->assertSee('Phát hành');
     }
 
@@ -25,52 +58,59 @@ class AdminThongBaoTest extends TestCase
         $byLecturer->assertSee('Lịch khóa điểm giữa kỳ');
         $byLecturer->assertDontSee('Nhắc sinh viên hoàn tất học phí');
 
-        $byAll = $this->get('/admin/thong-bao?scope=' . urlencode('Toàn trường'));
-        $byAll->assertStatus(200);
-        $byAll->assertSee('Điều chỉnh phòng học một số lớp');
-
-        $byScheduled = $this->get('/admin/thong-bao?status=' . urlencode('Đã lên lịch'));
-        $byScheduled->assertStatus(200);
-        $byScheduled->assertSee('Kế hoạch đăng ký học phần học kỳ 2');
-        $byScheduled->assertDontSee('Dự thảo quy chế đánh giá điểm rèn luyện');
+        $byDraft = $this->get('/admin/thong-bao?status=' . urlencode('Bản nháp'));
+        $byDraft->assertStatus(200);
+        $byDraft->assertSee('Thông báo lịch nghỉ lễ');
+        $byDraft->assertSee('Tổng: <strong>1 thông báo</strong>', false);
     }
 
     public function test_notification_crud_publish_and_schedule_operations(): void
     {
-        // 1. Tạo thông báo ở chế độ Bản nháp
         $create = $this->post('/admin/thong-bao', [
-            'title' => 'Dự thảo lịch nghỉ Tết',
-            'content' => 'Nội dung bản nháp.',
+            'title' => 'Thông báo lịch thi cuối kỳ',
+            'content' => 'Xem lịch thi trên cổng thông tin.',
             'scope' => 'Toàn trường',
             'status' => 'Bản nháp',
         ]);
         $create->assertRedirect(route('admin.thongbao'));
-        $create->assertSessionHas('success');
+        $this->assertDatabaseHas('notifications', [
+            'title' => 'Thông báo lịch thi cuối kỳ',
+            'status' => 'Bản nháp',
+        ]);
 
-        // 2. Phát hành ngay bản nháp (nút Phát hành cạnh dấu 3 chấm)
-        $publish = $this->post('/admin/thong-bao/8/phat-hanh');
+        // Phát hành bản nháp
+        $publish = $this->post('/admin/thong-bao/' . $this->draftNotice->id . '/phat-hanh');
         $publish->assertRedirect(route('admin.thongbao'));
-        $publish->assertSessionHas('success');
+        $this->assertDatabaseHas('notifications', [
+            'id' => $this->draftNotice->id,
+            'status' => 'Đã thông báo',
+        ]);
 
-        // 3. Lên lịch phát hành thông báo
-        $schedule = $this->post('/admin/thong-bao/1/len-lich', [
+        // Lên lịch phát hành
+        $schedule = $this->post('/admin/thong-bao/' . $this->lecturerNotice->id . '/len-lich', [
             'published_at' => '2026-12-25T08:00',
         ]);
         $schedule->assertRedirect(route('admin.thongbao'));
-        $schedule->assertSessionHas('success');
+        $this->assertDatabaseHas('notifications', [
+            'id' => $this->lecturerNotice->id,
+            'status' => 'Đã lên lịch',
+        ]);
 
-        // 4. Chỉnh sửa thông báo (Tiêu đề, Phạm vi, Nội dung cập nhật)
-        $update = $this->put('/admin/thong-bao/1', [
-            'title' => 'Lịch khóa điểm giữa kỳ (Cập nhật)',
-            'content' => 'Nội dung đã cập nhật.',
+        // Chỉnh sửa
+        $update = $this->put('/admin/thong-bao/' . $this->lecturerNotice->id, [
+            'title' => 'Lịch khóa điểm giữa kỳ (Mới)',
+            'content' => 'Nội dung cập nhật.',
             'scope' => 'Giảng viên',
         ]);
         $update->assertRedirect(route('admin.thongbao'));
-        $update->assertSessionHas('success');
+        $this->assertDatabaseHas('notifications', [
+            'id' => $this->lecturerNotice->id,
+            'title' => 'Lịch khóa điểm giữa kỳ (Mới)',
+        ]);
 
-        // 5. Xóa thông báo
-        $delete = $this->delete('/admin/thong-bao/9');
+        // Xóa
+        $delete = $this->delete('/admin/thong-bao/' . $this->draftNotice->id);
         $delete->assertRedirect(route('admin.thongbao'));
-        $delete->assertSessionHas('success');
+        $this->assertDatabaseMissing('notifications', ['id' => $this->draftNotice->id]);
     }
 }

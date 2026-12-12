@@ -3,314 +3,155 @@
 namespace App\Http\Controllers\GiangVien;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Lecturer;
+use App\Http\Controllers\GiangVien\Concerns\InteractsWithLecturerContext;
 use App\Models\CourseSection;
-use App\Models\Semester;
-use App\Models\Student;
-use App\Models\Grade;
 use App\Models\Enrollment;
+use App\Models\Grade;
+use Illuminate\Http\Request;
 
 class DiemController extends Controller
 {
+    use InteractsWithLecturerContext;
+
     /**
-     * Hiển thị bảng nhập điểm thành phần cho lớp học phần được phân công
+     * Hiển thị bảng nhập điểm thành phần từ MySQL
      */
     public function index(Request $request)
     {
-        // 1. Thông tin giảng viên mặc định chuẩn Figma
-        $userName = 'Nguyễn Minh Anh';
-        $userCode = 'GV00128';
-        $userInitials = 'MA';
-        $semesterBadge = 'Học kỳ 1 · 2026–2027';
+        $lecturer = $this->resolveLecturer();
+        $header = $this->buildHeaderContext($lecturer, $request);
+        $activeSemester = $header['activeSemester'];
 
-        // 2. Danh sách các lớp được phân công (cho dropdown chuyển lớp)
-        $classList = [
-            ['code' => 'WEB302.01', 'name' => 'WEB302.01 · Lập trình Web', 'course' => 'Lập trình Web', 'room' => 'Phòng A203', 'count' => 42],
-            ['code' => 'DBI202.03', 'name' => 'DBI202.03 · Cơ sở dữ liệu', 'course' => 'Cơ sở dữ liệu', 'room' => 'Phòng B105', 'count' => 38],
-            ['code' => 'WEB302.02', 'name' => 'WEB302.02 · Lập trình Web', 'course' => 'Lập trình Web', 'room' => 'Phòng A204', 'count' => 40],
-            ['code' => 'SWE301.01', 'name' => 'SWE301.01 · Phân tích thiết kế hệ thống', 'course' => 'Phân tích thiết kế hệ thống', 'room' => 'Phòng C202', 'count' => 35],
+        $sectionsQuery = CourseSection::with(['course', 'schedules'])
+            ->where('lecturer_id', $lecturer->id);
+
+        if ($activeSemester) {
+            $sectionsQuery->where('semester_id', $activeSemester->id);
+        }
+
+        $mySections = $sectionsQuery->orderBy('section_code')->get();
+
+        $classList = $mySections->map(fn ($s) => [
+            'id' => $s->id,
+            'code' => $s->section_code,
+            'name' => $s->section_code . ' · ' . ($s->course->course_name ?? 'Môn học'),
+            'course' => $s->course->course_name ?? 'Môn học',
+            'room' => $s->schedules->first()->room ?? 'Chưa xếp phòng',
+            'count' => $s->current_enrollment,
+        ])->all();
+
+        $requestedCode = $request->query('section');
+        $foundSection = $requestedCode
+            ? ($mySections->firstWhere('section_code', $requestedCode) ?? $mySections->first())
+            : $mySections->first();
+
+        $selectedCode = $foundSection?->section_code ?? '';
+        $currentClass = [
+            'id' => $foundSection?->id ?? 0,
+            'code' => $selectedCode,
+            'name' => $foundSection ? ($foundSection->section_code . ' · ' . ($foundSection->course->course_name ?? 'Môn học')) : 'Chưa có lớp học phần',
+            'course' => $foundSection?->course?->course_name ?? 'Chưa có lớp',
+            'room' => $foundSection?->schedules->first()?->room ?? '—',
+            'count' => $foundSection?->current_enrollment ?? 0,
+            'is_locked' => $foundSection?->grade_status === 'Đã khóa',
         ];
 
-        // Lớp đang được chọn (mặc định lấy lớp đầu tiên hoặc theo query ?section=...)
-        $selectedCode = $request->query('section', 'WEB302.01');
-        $currentClass = collect($classList)->firstWhere('code', $selectedCode) ?? $classList[0];
+        $students = [];
+        $totalStudents = 0;
+        $countGraded = 0;
+        $countMissing = 0;
+        $latestUpdatedAt = null;
 
-        // 3. Dữ liệu 4 thẻ thống kê chuẩn Figma
-        $totalStudents = $currentClass['count'];
-        $gradedStudents = '36 / 42';
-        $missingStudents = 6;
+        if ($foundSection) {
+            $enrollments = Enrollment::with('student')
+                ->where('section_id', $foundSection->id)
+                ->where('status', 'Đã đăng ký')
+                ->orderBy('id')
+                ->get();
+
+            $dbGrades = Grade::where('section_id', $foundSection->id)
+                ->get()
+                ->keyBy('student_id');
+
+            $totalStudents = $enrollments->count();
+            $currentClass['count'] = $totalStudents;
+
+            foreach ($enrollments as $idx => $enr) {
+                $sv = $enr->student;
+                if (!$sv) {
+                    continue;
+                }
+
+                $g = $dbGrades->get($sv->id);
+                if ($g && $g->updated_at && (!$latestUpdatedAt || $g->updated_at->greaterThan($latestUpdatedAt))) {
+                    $latestUpdatedAt = $g->updated_at;
+                }
+
+                $att = $g && $g->attendance_score !== null ? (string) (float) $g->attendance_score : '';
+                $mid = $g && $g->midterm_score !== null ? (string) (float) $g->midterm_score : '';
+                $fin = $g && $g->final_exam_score !== null ? (string) (float) $g->final_exam_score : '';
+
+                $hasAll = ($att !== '' && $mid !== '' && $fin !== '');
+                $hasNone = ($att === '' && $mid === '' && $fin === '');
+
+                if ($hasAll) {
+                    $countGraded++;
+                    $status = 'saved';
+                    $statusText = $g->is_locked ? '🔒 Đã khóa' : '✓ Đã lưu';
+                    $statusTime = $g->updated_at ? $g->updated_at->format('d/m/Y · H:i') : '';
+                } elseif (!$hasNone) {
+                    $countMissing++;
+                    $status = 'missing';
+                    $statusText = 'Chưa đủ điểm';
+                    $statusTime = '';
+                } else {
+                    $countMissing++;
+                    $status = 'pending';
+                    $statusText = 'Còn thiếu điểm';
+                    $statusTime = '';
+                }
+
+                $students[] = [
+                    'id' => $sv->id,
+                    'stt' => str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
+                    'student_code' => $sv->student_code,
+                    'student_name' => $sv->fullname,
+                    'attendance' => $att,
+                    'midterm' => $mid,
+                    'final_exam' => $fin,
+                    'final_score' => $g && $g->final_score !== null ? number_format((float) $g->final_score, 2) : '—',
+                    'letter_grade' => $g?->letter_grade ?? '—',
+                    'is_locked' => (bool) ($g?->is_locked ?? false),
+                    'status' => $status,
+                    'status_text' => $statusText,
+                    'status_time' => $statusTime,
+                ];
+            }
+        }
+
+        $gradedStudents = $countGraded . ' / ' . $totalStudents;
+        $missingStudents = $countMissing;
         $gradeScale = '0–10';
+        $lastSavedText = $latestUpdatedAt ? $latestUpdatedAt->format('d/m/Y · H:i') : 'Chưa lưu lần nào';
 
-        // 4. Dữ liệu 10 sinh viên mẫu chuẩn Figma (Trang 1)
-        $students = [
-            [
-                'id' => 1,
-                'stt' => '01',
-                'student_code' => '22A10001',
-                'student_name' => 'Nguyễn An',
-                'attendance' => '9.0',
-                'midterm' => '8.5',
-                'final_exam' => '8.8',
-                'status' => 'saved',
-                'status_text' => '✓ Đã lưu',
-                'status_time' => 'Hôm nay, 09:42'
-            ],
-            [
-                'id' => 2,
-                'stt' => '02',
-                'student_code' => '22A10012',
-                'student_name' => 'Trần Minh Khôi',
-                'attendance' => '8.0',
-                'midterm' => '7.5',
-                'final_exam' => '8.0',
-                'status' => 'saved',
-                'status_text' => '✓ Đã lưu',
-                'status_time' => 'Hôm nay, 09:40'
-            ],
-            [
-                'id' => 3,
-                'stt' => '03',
-                'student_code' => '22A10018',
-                'student_name' => 'Lê Thu Hà',
-                'attendance' => '9.5',
-                'midterm' => '9.0',
-                'final_exam' => '',
-                'status' => 'missing',
-                'status_text' => 'Chưa đủ điểm',
-                'status_time' => ''
-            ],
-            [
-                'id' => 4,
-                'stt' => '04',
-                'student_code' => '22A10024',
-                'student_name' => 'Phạm Đức Long',
-                'attendance' => '7.5',
-                'midterm' => '8.0',
-                'final_exam' => '7.8',
-                'status' => 'saved',
-                'status_text' => '✓ Đã lưu',
-                'status_time' => 'Hôm nay, 09:38'
-            ],
-            [
-                'id' => 5,
-                'stt' => '05',
-                'student_code' => '22A10031',
-                'student_name' => 'Vũ Ngọc Mai',
-                'attendance' => '8.5',
-                'midterm' => '',
-                'final_exam' => '',
-                'status' => 'pending',
-                'status_text' => 'Còn thiếu điểm',
-                'status_time' => ''
-            ],
-            [
-                'id' => 6,
-                'stt' => '06',
-                'student_code' => '22A10037',
-                'student_name' => 'Đặng Hoàng Nam',
-                'attendance' => '8.0',
-                'midterm' => '7.0',
-                'final_exam' => '8.5',
-                'status' => 'saved',
-                'status_text' => '✓ Đã lưu',
-                'status_time' => 'Hôm nay, 09:34'
-            ],
-            [
-                'id' => 7,
-                'stt' => '07',
-                'student_code' => '22A10042',
-                'student_name' => 'Đỗ Quỳnh Anh',
-                'attendance' => '8.5',
-                'midterm' => '9.0',
-                'final_exam' => '8.7',
-                'status' => 'saved',
-                'status_text' => '✓ Đã lưu',
-                'status_time' => 'Hôm nay, 09:31'
-            ],
-            [
-                'id' => 8,
-                'stt' => '08',
-                'student_code' => '22A10045',
-                'student_name' => 'Hoàng Gia Bảo',
-                'attendance' => '7.0',
-                'midterm' => '8.5',
-                'final_exam' => '9.0',
-                'status' => 'saved',
-                'status_text' => '✓ Đã lưu',
-                'status_time' => 'Hôm nay, 09:29'
-            ],
-            [
-                'id' => 9,
-                'stt' => '09',
-                'student_code' => '22A10053',
-                'student_name' => 'Bùi Phương Linh',
-                'attendance' => '9.0',
-                'midterm' => '8.0',
-                'final_exam' => '8.5',
-                'status' => 'saved',
-                'status_text' => '✓ Đã lưu',
-                'status_time' => 'Hôm nay, 09:26'
-            ],
-            [
-                'id' => 10,
-                'stt' => '10',
-                'student_code' => '22A10061',
-                'student_name' => 'Phan Quốc Việt',
-                'attendance' => '8.0',
-                'midterm' => '7.5',
-                'final_exam' => '8.0',
-                'status' => 'saved',
-                'status_text' => '✓ Đã lưu',
-                'status_time' => 'Hôm nay, 09:24'
-            ],
-        ];
-
-        $lastSavedText = '20/11/2026 · 09:42';
-
-        // 5. Kết nối CSDL MySQL động (nếu có)
-        try {
-            $user = auth()->user();
-            $lecturer = null;
-            if ($user && $user->lecturer) {
-                $lecturer = $user->lecturer;
-            } else {
-                $lecturer = Lecturer::where('lecturer_code', 'GV00128')->first();
-            }
-
-            if ($lecturer) {
-                $userName = $lecturer->fullname;
-                $userCode = $lecturer->lecturer_code;
-                $words = explode(' ', trim($userName));
-                $userInitials = mb_substr($words[count($words) - 2] ?? '', 0, 1) . mb_substr(end($words), 0, 1);
-
-                $currentSemester = Semester::where('is_active', true)->first();
-                if ($currentSemester) {
-                    $semesterBadge = $currentSemester->semester_name . ' · ' . $currentSemester->academic_year;
-                }
-
-                $mySections = CourseSection::with(['course', 'schedules'])
-                                ->where('lecturer_id', $lecturer->id)
-                                ->get();
-
-                if ($mySections->count() > 0) {
-                    $classList = $mySections->map(function ($s) {
-                        return [
-                            'id' => $s->id,
-                            'code' => $s->section_code,
-                            'name' => $s->section_code . ' · ' . ($s->course->course_name ?? 'Môn học'),
-                            'course' => $s->course->course_name ?? 'Môn học',
-                            'room' => $s->schedules->first()->room ?? 'Phòng học',
-                            'count' => $s->current_enrollment ?? 40,
-                        ];
-                    })->toArray();
-
-                    $foundSection = $mySections->firstWhere('section_code', $selectedCode) ?? $mySections->first();
-                    $selectedCode = $foundSection->section_code;
-                    $currentClass = [
-                        'id' => $foundSection->id,
-                        'code' => $foundSection->section_code,
-                        'name' => $foundSection->section_code . ' · ' . ($foundSection->course->course_name ?? 'Môn học'),
-                        'course' => $foundSection->course->course_name ?? 'Môn học',
-                        'room' => $foundSection->schedules->first()->room ?? 'Phòng A203',
-                        'count' => $foundSection->current_enrollment ?? 42,
-                    ];
-
-                    // Tải danh sách sinh viên thực tế từ bảng enrollments & grades
-                    $enrollments = Enrollment::with('student')
-                                    ->where('section_id', $foundSection->id)
-                                    ->get();
-
-                    if ($enrollments->count() > 0) {
-                        $totalStudents = $enrollments->count();
-                        $dbGrades = Grade::where('section_id', $foundSection->id)
-                                        ->get()
-                                        ->keyBy('student_id');
-
-                        $dbStudents = [];
-                        $countGraded = 0;
-                        $countMissing = 0;
-
-                        foreach ($enrollments as $idx => $enr) {
-                            $sv = $enr->student;
-                            if (!$sv) continue;
-                            $g = $dbGrades->get($sv->id);
-
-                            $att = $g && $g->attendance_score !== null ? (string)(float)$g->attendance_score : '';
-                            $mid = $g && $g->midterm_score !== null ? (string)(float)$g->midterm_score : '';
-                            $fin = $g && $g->final_exam_score !== null ? (string)(float)$g->final_exam_score : '';
-
-                            $hasAll = ($att !== '' && $mid !== '' && $fin !== '');
-                            $hasNone = ($att === '' && $mid === '' && $fin === '');
-
-                            if ($hasAll) {
-                                $countGraded++;
-                                $status = 'saved';
-                                $statusText = '✓ Đã lưu';
-                                $statusTime = $g->updated_at ? $g->updated_at->format('d/m/Y · H:i') : 'Hôm nay, 09:42';
-                            } elseif ($hasNone) {
-                                $countMissing++;
-                                $status = 'pending';
-                                $statusText = 'Còn thiếu điểm';
-                                $statusTime = '';
-                            } else {
-                                $countMissing++;
-                                $status = 'missing';
-                                $statusText = 'Chưa đủ điểm';
-                                $statusTime = '';
-                            }
-
-                            $dbStudents[] = [
-                                'id' => $sv->id,
-                                'stt' => str_pad($idx + 1, 2, '0', STR_PAD_LEFT),
-                                'student_code' => $sv->student_code,
-                                'student_name' => $sv->fullname,
-                                'attendance' => $att,
-                                'midterm' => $mid,
-                                'final_exam' => $fin,
-                                'status' => $status,
-                                'status_text' => $statusText,
-                                'status_time' => $statusTime,
-                            ];
-                        }
-
-                        if (count($dbStudents) > 0) {
-                            $students = $dbStudents;
-                            $gradedStudents = "{$countGraded} / {$totalStudents}";
-                            $missingStudents = $countMissing;
-                        }
-                    }
-                }
-            }
-        } catch (\Exception $e) {
-            // Dùng dữ liệu fallback Figma nếu MySQL chưa kết nối
-        }
-
-        // 6. Xử lý tìm kiếm và lọc trên danh sách sinh viên
-        $keyword = trim($request->query('keyword', ''));
-        $statusFilter = $request->query('status_filter', 'Tất cả sinh viên');
-
+        // Lọc theo từ khóa
+        $keyword = trim((string) $request->query('keyword', ''));
         if ($keyword !== '') {
-            $students = array_filter($students, function ($s) use ($keyword) {
-                return mb_stripos($s['student_name'], $keyword) !== false || mb_stripos($s['student_code'], $keyword) !== false;
-            });
+            $students = array_values(array_filter($students, function ($s) use ($keyword) {
+                return mb_stripos($s['student_code'], $keyword) !== false
+                    || mb_stripos($s['student_name'], $keyword) !== false;
+            }));
         }
 
+        // Lọc theo trạng thái
+        $statusFilter = trim((string) $request->query('status_filter', 'Tất cả sinh viên'));
         if ($statusFilter === 'Còn thiếu điểm') {
-            $students = array_filter($students, function ($s) {
-                return $s['status'] === 'missing' || $s['status'] === 'pending';
-            });
+            $students = array_values(array_filter($students, fn ($s) => $s['status'] !== 'saved'));
         } elseif ($statusFilter === 'Đã có điểm thành phần') {
-            $students = array_filter($students, function ($s) {
-                return $s['status'] === 'saved';
-            });
+            $students = array_values(array_filter($students, fn ($s) => $s['status'] === 'saved'));
         }
 
-        return view('giangvien.nhap-diem', compact(
-            'userName',
-            'userCode',
-            'userInitials',
-            'semesterBadge',
+        return view('giangvien.nhap-diem', array_merge($header, compact(
             'classList',
             'selectedCode',
             'currentClass',
@@ -322,108 +163,155 @@ class DiemController extends Controller
             'lastSavedText',
             'keyword',
             'statusFilter'
-        ));
+        )));
     }
 
     /**
-     * Lưu điểm thành phần (Lưu nháp hoặc Lưu bảng điểm)
+     * Xác thực quyền sở hữu, tính điểm tổng kết theo quy chế (10%-30%-60%) và lưu vào MySQL
      */
     public function store(Request $request)
     {
-        $sectionCode = $request->input('section_code', 'WEB302.01');
-        $action = $request->input('action', 'save'); // 'draft' hoặc 'publish'
-        $gradesInput = $request->input('grades', []);
+        $lecturer = $this->resolveLecturer();
 
-        try {
-            $section = CourseSection::where('section_code', $sectionCode)->first();
-            $lecturer = Lecturer::where('lecturer_code', 'GV00128')->first();
+        $validated = $request->validate([
+            'section_code' => 'required|string',
+            'grades' => 'nullable|array',
+            'grades.*.attendance' => 'nullable|numeric|min:0|max:10',
+            'grades.*.midterm' => 'nullable|numeric|min:0|max:10',
+            'grades.*.final_exam' => 'nullable|numeric|min:0|max:10',
+        ], [
+            'grades.*.attendance.numeric' => 'Điểm chuyên cần phải là số từ 0 đến 10.',
+            'grades.*.attendance.min' => 'Điểm chuyên cần không được nhỏ hơn 0.',
+            'grades.*.attendance.max' => 'Điểm chuyên cần không được lớn hơn 10.',
+            'grades.*.midterm.numeric' => 'Điểm giữa kỳ phải là số từ 0 đến 10.',
+            'grades.*.midterm.min' => 'Điểm giữa kỳ không được nhỏ hơn 0.',
+            'grades.*.midterm.max' => 'Điểm giữa kỳ không được lớn hơn 10.',
+            'grades.*.final_exam.numeric' => 'Điểm cuối kỳ phải là số từ 0 đến 10.',
+            'grades.*.final_exam.min' => 'Điểm cuối kỳ không được nhỏ hơn 0.',
+            'grades.*.final_exam.max' => 'Điểm cuối kỳ không được lớn hơn 10.',
+        ]);
 
-            if ($section && !empty($gradesInput)) {
-                $allCompleted = true;
+        $sectionCode = $validated['section_code'];
+        $section = CourseSection::where('section_code', $sectionCode)->firstOrFail();
 
-                foreach ($gradesInput as $studentId => $scores) {
-                    $att = isset($scores['attendance']) && $scores['attendance'] !== '' ? floatval($scores['attendance']) : null;
-                    $mid = isset($scores['midterm']) && $scores['midterm'] !== '' ? floatval($scores['midterm']) : null;
-                    $fin = isset($scores['final_exam']) && $scores['final_exam'] !== '' ? floatval($scores['final_exam']) : null;
+        // Kiểm tra nghiệp vụ: Giảng viên chỉ được nhập điểm cho lớp mình phụ trách
+        abort_unless(
+            (int) $section->lecturer_id === (int) $lecturer->id,
+            403,
+            'Bạn không có quyền nhập điểm cho lớp học phần này.'
+        );
 
-                    // Giới hạn 0 - 10
-                    if ($att !== null) $att = max(0, min(10, $att));
-                    if ($mid !== null) $mid = max(0, min(10, $mid));
-                    if ($fin !== null) $fin = max(0, min(10, $fin));
-
-                    $finalScore = null;
-                    $letterGrade = null;
-                    $gpaScore = null;
-
-                    // Tính điểm tổng kết nếu đủ 3 thành phần (CC 10% + GK 30% + CK 60%)
-                    if ($att !== null && $mid !== null && $fin !== null) {
-                        $finalScore = round($att * 0.1 + $mid * 0.3 + $fin * 0.6, 2);
-
-                        if ($finalScore >= 8.5) {
-                            $letterGrade = 'A';
-                            $gpaScore = 4.0;
-                        } elseif ($finalScore >= 8.0) {
-                            $letterGrade = 'B+';
-                            $gpaScore = 3.5;
-                        } elseif ($finalScore >= 7.0) {
-                            $letterGrade = 'B';
-                            $gpaScore = 3.0;
-                        } elseif ($finalScore >= 6.5) {
-                            $letterGrade = 'C+';
-                            $gpaScore = 2.5;
-                        } elseif ($finalScore >= 5.5) {
-                            $letterGrade = 'C';
-                            $gpaScore = 2.0;
-                        } elseif ($finalScore >= 5.0) {
-                            $letterGrade = 'D+';
-                            $gpaScore = 1.5;
-                        } elseif ($finalScore >= 4.0) {
-                            $letterGrade = 'D';
-                            $gpaScore = 1.0;
-                        } else {
-                            $letterGrade = 'F';
-                            $gpaScore = 0.0;
-                        }
-                    } else {
-                        $allCompleted = false;
-                    }
-
-                    Grade::updateOrCreate(
-                        [
-                            'student_id' => $studentId,
-                            'section_id' => $section->id,
-                        ],
-                        [
-                            'attendance_score' => $att,
-                            'midterm_score' => $mid,
-                            'final_exam_score' => $fin,
-                            'final_score' => $finalScore,
-                            'letter_grade' => $letterGrade,
-                            'gpa_score' => $gpaScore,
-                            'status' => $finalScore !== null ? ($finalScore >= 4.0 ? 'Đạt' : 'Không đạt') : 'Chưa công bố',
-                            'entered_by_lecturer_id' => $lecturer ? $lecturer->id : null,
-                            'updated_at' => now(),
-                        ]
-                    );
-                }
-
-                // Cập nhật trạng thái lớp học phần
-                if ($action === 'publish' && $allCompleted) {
-                    $section->grade_status = 'Đã hoàn tất';
-                } else {
-                    $section->grade_status = 'Đang nhập';
-                }
-                $section->save();
-            }
-        } catch (\Exception $e) {
-            // Xử lý an toàn nếu CSDL không khả dụng
+        // Kiểm tra nghiệp vụ: Sổ điểm đã bị khóa không cho sửa
+        if ($section->grade_status === 'Đã khóa') {
+            return redirect()->route('giangvien.nhapdiem', ['section' => $sectionCode])
+                ->withErrors(['grades' => "Bảng điểm lớp {$sectionCode} đã bị khóa, không thể chỉnh sửa."]);
         }
 
-        $msg = $action === 'draft' 
-            ? "Bản nháp điểm cho lớp {$sectionCode} đã được lưu tạm thành công!" 
-            : "Bảng điểm thành phần lớp {$sectionCode} đã được lưu và cập nhật thành công!";
+        // Chỉ lưu điểm cho những sinh viên thực sự đang theo học lớp này
+        $enrolledIds = Enrollment::where('section_id', $section->id)
+            ->where('status', 'Đã đăng ký')
+            ->pluck('student_id')
+            ->all();
+
+        $gradesInput = $validated['grades'] ?? [];
+        $savedCount = 0;
+
+        foreach ($gradesInput as $studentId => $row) {
+            $studentId = (int) $studentId;
+            if (!in_array($studentId, $enrolledIds, true)) {
+                continue;
+            }
+
+            $existing = Grade::where('student_id', $studentId)
+                ->where('section_id', $section->id)
+                ->first();
+
+            if ($existing && $existing->is_locked) {
+                continue;
+            }
+
+            $att = isset($row['attendance']) && $row['attendance'] !== '' ? round((float) $row['attendance'], 2) : null;
+            $mid = isset($row['midterm']) && $row['midterm'] !== '' ? round((float) $row['midterm'], 2) : null;
+            $fin = isset($row['final_exam']) && $row['final_exam'] !== '' ? round((float) $row['final_exam'], 2) : null;
+
+            if ($att === null && $mid === null && $fin === null && !$existing) {
+                continue;
+            }
+
+            $finalScore = null;
+            $gpaScore = null;
+            $letter = null;
+            $status = 'Chưa công bố';
+
+            if ($att !== null && $mid !== null && $fin !== null) {
+                $finalScore = round(($att * 0.1) + ($mid * 0.3) + ($fin * 0.6), 2);
+                [$gpaScore, $letter] = $this->convertScoreToGpaAndLetter($finalScore);
+                $status = ($finalScore >= 4.0 && $fin >= 4.0) ? 'Đạt' : 'Học lại';
+            }
+
+            Grade::updateOrCreate(
+                [
+                    'student_id' => $studentId,
+                    'section_id' => $section->id,
+                ],
+                [
+                    'attendance_score' => $att,
+                    'midterm_score' => $mid,
+                    'final_exam_score' => $fin,
+                    'final_score' => $finalScore,
+                    'gpa_score' => $gpaScore,
+                    'letter_grade' => $letter,
+                    'status' => $status,
+                    'entered_by_lecturer_id' => $lecturer->id,
+                ]
+            );
+            $savedCount++;
+        }
+
+        // Cập nhật tự động trạng thái sổ điểm của lớp học phần
+        $totalEnrolled = count($enrolledIds);
+        $completedCount = Grade::where('section_id', $section->id)
+            ->whereIn('student_id', $enrolledIds)
+            ->whereNotNull('attendance_score')
+            ->whereNotNull('midterm_score')
+            ->whereNotNull('final_exam_score')
+            ->count();
+
+        $anyEnteredCount = Grade::where('section_id', $section->id)
+            ->whereIn('student_id', $enrolledIds)
+            ->where(function ($q) {
+                $q->whereNotNull('attendance_score')
+                    ->orWhereNotNull('midterm_score')
+                    ->orWhereNotNull('final_exam_score');
+            })
+            ->count();
+
+        if ($totalEnrolled > 0 && $completedCount >= $totalEnrolled) {
+            $section->grade_status = 'Đã hoàn tất';
+        } elseif ($anyEnteredCount > 0) {
+            $section->grade_status = 'Đang nhập';
+        } else {
+            $section->grade_status = 'Chưa nhập';
+        }
+        $section->save();
 
         return redirect()->route('giangvien.nhapdiem', ['section' => $sectionCode])
-            ->with('success', $msg);
+            ->with('success', "Đã lưu thành công bảng điểm lớp {$sectionCode} ({$savedCount} sinh viên) vào cơ sở dữ liệu.");
+    }
+
+    /**
+     * Quy đổi điểm hệ 10 sang thang điểm 4 và điểm chữ theo quy chế tín chỉ
+     */
+    protected function convertScoreToGpaAndLetter(float $score): array
+    {
+        if ($score >= 8.5) return [4.0, 'A'];
+        if ($score >= 8.0) return [3.5, 'B+'];
+        if ($score >= 7.0) return [3.0, 'B'];
+        if ($score >= 6.5) return [2.5, 'C+'];
+        if ($score >= 5.5) return [2.0, 'C'];
+        if ($score >= 5.0) return [1.5, 'D+'];
+        if ($score >= 4.0) return [1.0, 'D'];
+
+        return [0.0, 'F'];
     }
 }

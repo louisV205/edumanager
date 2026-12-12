@@ -1,6 +1,10 @@
-@extends('layouts.admin')
+@extends('layouts.admin-preview')
 
-@section('title', 'EduManager — Danh sách lớp học phần')
+@section('title', 'Danh sách lớp học phần')
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
+@endpush
 
 @section('sidebar_note')
 <strong>Quản lý lớp học phần</strong>
@@ -61,14 +65,14 @@
             aria-label="Tìm theo mã lớp hoặc tên môn học"
           />
           @if($keyword !== '')
-            <a href="{{ route('admin.lophocphan', array_filter(['semester' => $semesterFilter, 'status' => $statusFilter])) }}" style="text-decoration:none; color:#9aa5b1; font-size:14px;" title="Xóa từ khóa">&times;</a>
+            <a href="{{ route('admin.lophocphan', array_filter(['semester_id' => $semesterFilter, 'status' => $statusFilter])) }}" style="text-decoration:none; color:#9aa5b1; font-size:14px;" title="Xóa từ khóa">&times;</a>
           @endif
         </div>
 
-        <select name="semester" class="semester-select" aria-label="Lọc theo học kỳ" onchange="document.getElementById('sectionFilterForm').submit()">
+        <select name="semester_id" class="semester-select" aria-label="Lọc theo học kỳ" onchange="document.getElementById('sectionFilterForm').submit()">
           <option value="">Tất cả học kỳ</option>
           @foreach($semesters as $semOpt)
-            <option value="{{ $semOpt }}" {{ $semesterFilter === $semOpt ? 'selected' : '' }}>{{ str_replace('HK1', 'Học kỳ 1', str_replace('HK2', 'Học kỳ 2', $semOpt)) }}</option>
+            <option value="{{ $semOpt->id }}" {{ (string) $semesterFilter === (string) $semOpt->id ? 'selected' : '' }}>{{ $semOpt->semester_name }} · {{ $semOpt->academic_year }}</option>
           @endforeach
         </select>
 
@@ -221,9 +225,9 @@
           </div>
           <div class="admin-modal-field">
             <label class="admin-modal-label" for="createSecCourse">Môn học *</label>
-            <select id="createSecCourse" name="course_code" class="admin-modal-input" required>
+            <select id="createSecCourse" name="course_id" class="admin-modal-input" required>
               @foreach($courses as $c)
-                <option value="{{ $c['code'] }}">{{ $c['code'] }} · {{ $c['name'] }} ({{ $c['credits'] }} TC)</option>
+                <option value="{{ $c->id }}">{{ $c->course_code }} · {{ $c->course_name }} ({{ $c->credits }} TC)</option>
               @endforeach
             </select>
           </div>
@@ -232,17 +236,18 @@
         <div class="modal-grid-2">
           <div class="admin-modal-field">
             <label class="admin-modal-label" for="createSecSemester">Học kỳ *</label>
-            <select id="createSecSemester" name="semester_label" class="admin-modal-input" required>
+            <select id="createSecSemester" name="semester_id" class="admin-modal-input" required>
               @foreach($semesters as $s)
-                <option value="{{ $s }}">{{ $s }}</option>
+                <option value="{{ $s->id }}" @selected($s->is_active)>{{ $s->semester_code }} ({{ $s->semester_name }})</option>
               @endforeach
             </select>
           </div>
           <div class="admin-modal-field">
-            <label class="admin-modal-label" for="createSecLecturer">Giảng viên *</label>
-            <select id="createSecLecturer" name="lecturer_name" class="admin-modal-input" required>
+            <label class="admin-modal-label" for="createSecLecturer">Giảng viên</label>
+            <select id="createSecLecturer" name="lecturer_id" class="admin-modal-input">
+              <option value="">— Chưa phân công —</option>
               @foreach($lecturers as $lec)
-                <option value="{{ $lec }}">{{ $lec }}</option>
+                <option value="{{ $lec->id }}">{{ $lec->lecturer_code }} · {{ $lec->fullname }}</option>
               @endforeach
             </select>
           </div>
@@ -341,9 +346,10 @@
         </div>
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="editSecLecturer">Giảng viên</label>
-          <select id="editSecLecturer" name="lecturer_name" class="admin-modal-input" required>
+          <select id="editSecLecturer" name="lecturer_id" class="admin-modal-input">
+            <option value="">— Chưa phân công —</option>
             @foreach($lecturers as $lec)
-              <option value="{{ $lec }}">{{ $lec }}</option>
+              <option value="{{ $lec->id }}">{{ $lec->lecturer_code }} · {{ $lec->fullname }}</option>
             @endforeach
           </select>
         </div>
@@ -399,9 +405,9 @@
         @csrf
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="assignSecLecturer">Giảng viên</label>
-          <select id="assignSecLecturer" name="lecturer_name" class="admin-modal-input" onchange="checkScheduleConflict()" required>
+          <select id="assignSecLecturer" name="lecturer_id" class="admin-modal-input" onchange="checkScheduleConflict()" required>
             @foreach($lecturers as $lec)
-              <option value="{{ $lec }}">{{ $lec }}</option>
+              <option value="{{ $lec->id }}">{{ $lec->lecturer_code }} · {{ $lec->fullname }}</option>
             @endforeach
           </select>
         </div>
@@ -529,7 +535,7 @@
     document.getElementById('editSectionForm').action = '/admin/lop-hoc-phan/' + sec.id;
     document.getElementById('editSecSubtitle').textContent = sec.section_code + ' · ' + sec.course_name;
     document.getElementById('editSecCourseTerm').value = sec.course_code + ' · ' + sec.credits + ' tín chỉ  |  ' + sec.semester_label;
-    ensureOption(document.getElementById('editSecLecturer'), sec.lecturer_name);
+    document.getElementById('editSecLecturer').value = sec.lecturer_id ? String(sec.lecturer_id) : '';
     ensureOption(document.getElementById('editSecSchedule'), sec.schedule_text);
     ensureOption(document.getElementById('editSecRoom'), sec.room);
     document.getElementById('editSecCapacity').value = sec.capacity;
@@ -541,7 +547,9 @@
     activeSection = sec;
     document.getElementById('assignSectionForm').action = '/admin/lop-hoc-phan/' + sec.id + '/phan-cong';
     document.getElementById('assignSecSubtitle').textContent = sec.section_code + ' · Chọn phương án không trùng lịch';
-    ensureOption(document.getElementById('assignSecLecturer'), sec.lecturer_name);
+    if (sec.lecturer_id) {
+      document.getElementById('assignSecLecturer').value = String(sec.lecturer_id);
+    }
     ensureOption(document.getElementById('assignSecSchedule'), sec.schedule_text);
     ensureOption(document.getElementById('assignSecRoom'), sec.room);
     checkScheduleConflict();
@@ -550,16 +558,16 @@
 
   function checkScheduleConflict() {
     if (!activeSection) return;
-    const lec = document.getElementById('assignSecLecturer').value;
+    const lecId = document.getElementById('assignSecLecturer').value;
     const sch = document.getElementById('assignSecSchedule').value;
     const rm = document.getElementById('assignSecRoom').value;
     const box = document.getElementById('conflictCheckBox');
 
     const conflict = allSectionsData.find(s =>
       s.id !== activeSection.id &&
-      s.semester_label === activeSection.semester_label &&
+      s.semester_id === activeSection.semester_id &&
       s.schedule_text === sch &&
-      (s.lecturer_name === lec || s.room === rm)
+      ((lecId && String(s.lecturer_id) === String(lecId)) || s.room === rm)
     );
 
     if (conflict) {

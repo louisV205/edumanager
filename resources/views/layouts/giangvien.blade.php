@@ -20,13 +20,22 @@
       </a>
 
       <div class="top-actions">
-        <select class="term-select" aria-label="Học kỳ">
-          <option selected>Học kỳ 1 · 2026–2027</option>
-          <option>Học kỳ 2 · 2025–2026</option>
-        </select>
+        <form method="GET" action="{{ url()->current() }}" style="margin:0;">
+          <select name="semester_id" class="term-select" aria-label="Học kỳ" onchange="this.form.submit()">
+            @if(isset($semesters) && count($semesters) > 0)
+              @foreach($semesters as $sem)
+                <option value="{{ $sem->id }}" {{ isset($activeSemester) && $activeSemester->id === $sem->id ? 'selected' : '' }}>
+                  {{ $sem->semester_name }} · {{ $sem->academic_year }}
+                </option>
+              @endforeach
+            @else
+              <option selected>{{ $semesterBadge ?? 'Học kỳ 1 · 2026–2027' }}</option>
+            @endif
+          </select>
+        </form>
         <button class="icon-button" aria-label="Trợ giúp" title="Trợ giúp">?</button>
         <a href="{{ url('/giang-vien/thong-bao') }}" class="icon-button notification-button" aria-label="Thông báo" title="Thông báo">
-          ♧<span class="notification-dot"></span>
+          ♧@if(($unreadNoticeCount ?? 1) > 0)<span class="notification-dot"></span>@endif
         </a>
         <a href="{{ url('/giang-vien/ho-so') }}" class="profile" style="text-decoration: none; color: inherit; cursor: pointer;">
           <div class="avatar">{{ $userInitials ?? 'MA' }}</div>

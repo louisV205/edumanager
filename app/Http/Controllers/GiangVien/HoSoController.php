@@ -3,122 +3,83 @@
 namespace App\Http\Controllers\GiangVien;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Lecturer;
-use App\Models\User;
+use App\Http\Controllers\GiangVien\Concerns\InteractsWithLecturerContext;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class HoSoController extends Controller
 {
+    use InteractsWithLecturerContext;
+
     /**
-     * Hiển thị hồ sơ cá nhân giảng viên
+     * Hiển thị hồ sơ cá nhân giảng viên từ MySQL
      */
     public function index(Request $request)
     {
-        // 1. Dữ liệu chuẩn gốc Figma
+        $lecturer = $this->resolveLecturer();
+        $header = $this->buildHeaderContext($lecturer, $request);
+        $user = $lecturer->user;
+
         $profile = [
-            'name' => 'Nguyễn Minh Anh',
-            'code' => 'GV00128',
-            'initials' => 'MA',
-            'gender' => 'Nữ',
-            'dob' => '12/08/1988',
-            'pob' => 'Hà Nội',
-            'department' => 'Khoa Công nghệ thông tin',
-            'specialization' => 'Công nghệ phần mềm',
-            'academic_title' => 'Thạc sĩ',
-            'position' => 'Giảng viên',
-            'start_working_date' => '01/09/2018',
-            'status' => 'Đang công tác',
-            'email' => 'nguyen.minhanh@edumanager.edu.vn',
-            'phone' => '0901 234 567',
-            'office' => 'Nhà B · Phòng 402',
-            'username' => 'GV00128',
+            'name' => $lecturer->fullname,
+            'code' => $lecturer->lecturer_code,
+            'initials' => $header['userInitials'],
+            'gender' => $lecturer->gender ?: 'Chưa cập nhật',
+            'dob' => $lecturer->dob ? Carbon::parse($lecturer->dob)->format('d/m/Y') : 'Chưa cập nhật',
+            'pob' => $lecturer->pob ?: 'Chưa cập nhật',
+            'department' => $lecturer->department ?: 'Chưa cập nhật',
+            'specialization' => $lecturer->specialization ?: 'Chưa cập nhật',
+            'academic_title' => $lecturer->academic_title ?: 'Chưa cập nhật',
+            'position' => $lecturer->position ?: 'Giảng viên',
+            'start_working_date' => $lecturer->start_working_date ? Carbon::parse($lecturer->start_working_date)->format('d/m/Y') : 'Chưa cập nhật',
+            'status' => $lecturer->status ?: 'Đang công tác',
+            'email' => $user?->email ?? 'Chưa cập nhật',
+            'phone' => $user?->phone ?? 'Chưa cập nhật',
+            'office' => $lecturer->office ?: 'Chưa cập nhật',
+            'username' => $user?->username ?? $lecturer->lecturer_code,
             'role' => 'Giảng viên',
-            'account_status' => 'Đang hoạt động',
+            'account_status' => ($user && $user->is_active) ? 'Đang hoạt động' : 'Tạm khóa',
         ];
 
-        // 2. Thử truy vấn từ MySQL Database
-        try {
-            $lecturer = Lecturer::with('user')->where('lecturer_code', 'GV00128')->first();
-            if ($lecturer) {
-                $profile['name'] = $lecturer->fullname ?? $profile['name'];
-                $profile['code'] = $lecturer->lecturer_code ?? $profile['code'];
-                $profile['gender'] = $lecturer->gender ?? $profile['gender'];
-                $profile['dob'] = $lecturer->dob ? Carbon::parse($lecturer->dob)->format('d/m/Y') : $profile['dob'];
-                $profile['pob'] = $lecturer->pob ?? $profile['pob'];
-                $profile['department'] = $lecturer->department ?? $profile['department'];
-                $profile['specialization'] = $lecturer->specialization ?? $profile['specialization'];
-                $profile['academic_title'] = $lecturer->academic_title ?? $profile['academic_title'];
-                $profile['position'] = $lecturer->position ?? $profile['position'];
-                $profile['start_working_date'] = $lecturer->start_working_date ? Carbon::parse($lecturer->start_working_date)->format('d/m/Y') : $profile['start_working_date'];
-                $profile['status'] = $lecturer->status ?? $profile['status'];
-                $profile['office'] = $lecturer->office ?? $profile['office'];
-
-                if ($lecturer->user) {
-                    $profile['email'] = $lecturer->user->email ?? $profile['email'];
-                    $profile['phone'] = $lecturer->user->phone ?? $profile['phone'];
-                    $profile['username'] = $lecturer->user->username ?? $profile['username'];
-                    $profile['account_status'] = $lecturer->user->is_active ? 'Đang hoạt động' : 'Tạm khóa';
-                }
-            }
-        } catch (\Exception $e) {
-            // Fallback an toàn về dữ liệu gốc Figma nếu CSDL không khả dụng
-        }
-
-        // 3. Áp dụng các thay đổi từ Session nếu vừa cập nhật
-        if (session()->has('custom_email')) {
-            $profile['email'] = session('custom_email');
-        }
-        if (session()->has('custom_phone')) {
-            $profile['phone'] = session('custom_phone');
-        }
-        if (session()->has('custom_office')) {
-            $profile['office'] = session('custom_office');
-        }
-
-        return view('giangvien.ho-so', compact('profile'));
+        return view('giangvien.ho-so', array_merge($header, compact('profile')));
     }
 
     /**
-     * Cập nhật thông tin liên hệ giảng viên
+     * Cập nhật thông tin liên hệ giảng viên trực tiếp vào MySQL
      */
     public function updateContact(Request $request)
     {
-        $request->validate([
-            'email' => 'required|email',
+        $lecturer = $this->resolveLecturer();
+        $user = $lecturer->user;
+
+        $validated = $request->validate([
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($user?->id),
+            ],
             'phone' => 'required|string|max:20',
             'office' => 'required|string|max:100',
+        ], [
+            'email.required' => 'Vui lòng nhập email công tác.',
+            'email.email' => 'Định dạng email không hợp lệ.',
+            'email.unique' => 'Email này đã được sử dụng bởi tài khoản khác.',
+            'phone.required' => 'Vui lòng nhập số điện thoại.',
+            'office.required' => 'Vui lòng nhập phòng làm việc.',
         ]);
 
-        $email = $request->input('email');
-        $phone = $request->input('phone');
-        $office = $request->input('office');
+        $lecturer->office = trim($validated['office']);
+        $lecturer->save();
 
-        // Lưu vào CSDL nếu khả dụng
-        try {
-            $lecturer = Lecturer::where('lecturer_code', 'GV00128')->first();
-            if ($lecturer) {
-                $lecturer->office = $office;
-                $lecturer->save();
-
-                if ($lecturer->user) {
-                    $lecturer->user->email = $email;
-                    $lecturer->user->phone = $phone;
-                    $lecturer->user->save();
-                }
-            }
-        } catch (\Exception $e) {
-            // Ghi nhận lỗi thầm lặng và dùng Session
+        if ($user) {
+            $user->email = trim($validated['email']);
+            $user->phone = trim($validated['phone']);
+            $user->save();
         }
 
-        // Lưu vào Session để luôn phản ánh tức thì lên giao diện
-        session([
-            'custom_email' => $email,
-            'custom_phone' => $phone,
-            'custom_office' => $office,
-        ]);
-
         return redirect()->route('giangvien.hoso')
-            ->with('success', 'Thông tin liên hệ đã được cập nhật thành công!');
+            ->with('success', 'Thông tin liên hệ đã được cập nhật vào cơ sở dữ liệu!');
     }
 }

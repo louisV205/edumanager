@@ -21,9 +21,9 @@
   <!-- Week Toolbar -->
   <section class="week-toolbar">
     <div class="week-navigation">
-      <button class="control-button" aria-label="Tuần trước" title="Tuần trước">‹</button>
-      <button class="today-button" title="Chuyển về tuần này">Hôm nay</button>
-      <button class="control-button" aria-label="Tuần sau" title="Tuần sau">›</button>
+      <a href="{{ route('giangvien.thoikhoabieu', array_filter(['week' => ($weekOffset ?? 0) - 1, 'section' => $selectedSection])) }}" class="control-button" style="text-decoration:none;" aria-label="Tuần trước" title="Tuần trước">‹</a>
+      <a href="{{ route('giangvien.thoikhoabieu', array_filter(['week' => 0, 'section' => $selectedSection])) }}" class="today-button" style="text-decoration:none; display:inline-flex; align-items:center;" title="Chuyển về tuần này">Hôm nay</a>
+      <a href="{{ route('giangvien.thoikhoabieu', array_filter(['week' => ($weekOffset ?? 0) + 1, 'section' => $selectedSection])) }}" class="control-button" style="text-decoration:none;" aria-label="Tuần sau" title="Tuần sau">›</a>
       <span class="week-range">{{ $weekRange }}</span>
     </div>
 

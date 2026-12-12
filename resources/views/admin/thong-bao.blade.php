@@ -1,6 +1,10 @@
-@extends('layouts.admin')
+@extends('layouts.admin-preview')
 
-@section('title', 'EduManager — Quản lý Thông báo')
+@section('title', 'Quản lý Thông báo')
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
+@endpush
 
 @section('sidebar_note')
 <strong>Quản lý thông báo</strong>

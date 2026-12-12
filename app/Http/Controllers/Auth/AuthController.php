@@ -7,7 +7,9 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
@@ -121,7 +123,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Xử lý yêu cầu gửi mã xác minh khôi phục mật khẩu -> chuyển sang Bước 2
+     * Xử lý yêu cầu gửi mã xác minh khôi phục mật khẩu -> lưu OTP & gửi Gmail thật -> chuyển sang Bước 2
      */
     public function sendResetCode(Request $request)
     {
@@ -134,13 +136,32 @@ class AuthController extends Controller
 
         $email = trim($request->input('email'));
         $otpCode = (string) random_int(100000, 999999);
+
+        // Lưu OTP vào bảng password_reset_tokens trong MySQL
+        try {
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $email],
+                [
+                    'token' => Hash::make($otpCode),
+                    'created_at' => now(),
+                ]
+            );
+        } catch (Throwable $e) {
+            report($e);
+        }
+
         session([
             'password_reset_email' => $email,
             'password_reset_otp' => $otpCode,
+            'password_reset_expires_at' => now()->addMinutes(10)->timestamp,
             'password_reset_verified' => false,
         ]);
 
-        return redirect()->route('password.verify');
+        // Gửi mã OTP thật qua Gmail SMTP
+        $this->dispatchOtpEmail($email, $otpCode);
+
+        return redirect()->route('password.verify')
+            ->with('status', 'Mã xác minh gồm 6 chữ số đã được gửi tới email của bạn (hiệu lực 10 phút).');
     }
 
     /**
@@ -155,7 +176,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Xử lý xác minh mã OTP 6 số -> chuyển sang Bước 3
+     * Xử lý xác minh mã OTP 6 số -> kiểm tra khớp DB/Session & còn hạn 10 phút -> chuyển sang Bước 3
      */
     public function verifyCode(Request $request)
     {
@@ -167,20 +188,94 @@ class AuthController extends Controller
             ]);
         }
 
+        $email = session('password_reset_email');
+        $isValid = false;
+
+        // 1. Kiểm tra từ bảng password_reset_tokens trong MySQL
+        if ($email) {
+            try {
+                $record = DB::table('password_reset_tokens')->where('email', $email)->first();
+                if ($record && $record->created_at) {
+                    $notExpired = now()->diffInMinutes($record->created_at, true) <= 10;
+                    if ($notExpired && Hash::check($otp, $record->token)) {
+                        $isValid = true;
+                    }
+                }
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        // 2. Fallback kiểm tra từ Session nếu DB chưa lưu được
+        if (!$isValid && session()->has('password_reset_otp')) {
+            $expiresAt = (int) session('password_reset_expires_at', 0);
+            if ($expiresAt >= now()->timestamp && hash_equals((string) session('password_reset_otp'), $otp)) {
+                $isValid = true;
+            }
+        }
+
+        if (!$isValid) {
+            return back()->withErrors([
+                'otp' => 'Mã xác minh không chính xác hoặc đã hết hạn (quá 10 phút). Vui lòng kiểm tra lại.',
+            ]);
+        }
+
         session(['password_reset_verified' => true]);
 
         return redirect()->route('password.reset');
     }
 
     /**
-     * Gửi lại mã xác minh ở Bước 2
+     * Gửi lại mã xác minh mới ở Bước 2
      */
     public function resendResetCode()
     {
+        $email = session('password_reset_email');
         $otpCode = (string) random_int(100000, 999999);
-        session(['password_reset_otp' => $otpCode]);
+
+        if ($email) {
+            try {
+                DB::table('password_reset_tokens')->updateOrInsert(
+                    ['email' => $email],
+                    [
+                        'token' => Hash::make($otpCode),
+                        'created_at' => now(),
+                    ]
+                );
+            } catch (Throwable $e) {
+                report($e);
+            }
+
+            $this->dispatchOtpEmail($email, $otpCode);
+        }
+
+        session([
+            'password_reset_otp' => $otpCode,
+            'password_reset_expires_at' => now()->addMinutes(10)->timestamp,
+        ]);
 
         return back()->with('status', 'Mã xác minh mới đã được gửi lại đến email của bạn.');
+    }
+
+    /**
+     * Gửi email chứa mã OTP qua Gmail SMTP
+     */
+    protected function dispatchOtpEmail(string $email, string $otpCode): void
+    {
+        try {
+            $body = "Xin chào,\n\n"
+                . "Mã xác minh khôi phục mật khẩu EduManager của bạn là: {$otpCode}\n"
+                . "Mã có hiệu lực trong 10 phút và chỉ sử dụng được một lần.\n\n"
+                . "Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.\n\n"
+                . "Trân trọng,\nHệ thống EduManager";
+
+            Mail::raw($body, function ($message) use ($email) {
+                $message->to($email)
+                    ->subject('Mã xác minh khôi phục mật khẩu - EduManager');
+            });
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**
