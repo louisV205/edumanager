@@ -8,6 +8,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="{{ asset('css/admin-preview.css') }}">
     @stack('styles')
+    @if (request()->routeIs('admin.thongbao'))
+        <link rel="stylesheet" href="{{ asset('css/portal.css') }}">
+    @endif
     <script src="{{ asset('js/admin-preview.js') }}" defer></script>
 </head>
 <body>
@@ -23,6 +26,8 @@
         'dot-dang-ky' => ['◫', 'Đợt đăng ký tín chỉ'],
     ];
     $sidebar = [
+        'lich-hoc'=>['Quản lý lịch học','Xếp lịch, nghỉ lễ và xử lý yêu cầu của giảng viên.'],
+        'nguyen-vong'=>['Lớp nguyện vọng','Xét nguyện vọng học lại, học cải thiện.'],
         'dashboard' => ['Quản trị đào tạo', 'Theo dõi danh mục và công việc của Phòng Đào tạo.'],
         'nguoi-dung' => ['Quản lý người dùng', 'Tìm tài khoản, kiểm tra vai trò và theo dõi trạng thái truy cập.'],
         'ho-so' => ['Hồ sơ sinh viên và giảng viên', 'Tra cứu thông tin định danh, đơn vị và liên hệ.'],
@@ -36,7 +41,9 @@
 <header class="topbar">
     <a class="brand" href="{{ route('admin.preview.dashboard') }}"><span class="brand-mark">E</span> EduManager</a>
     <div class="top-actions">
-        @if ($screen === 'dashboard')
+        @if (in_array($screen,['lich-hoc','nguyen-vong','hoc-phi']))
+            @include('lich-hoc-ky')
+        @elseif ($screen === 'dashboard')
             <form method="GET" action="{{ route('admin.preview.dashboard') }}">
                 <select class="term-select" name="semester_id" aria-label="Học kỳ đang xem" onchange="this.form.submit()" @disabled(!$semesters)>
                     @forelse ($semesters as $option)
@@ -48,6 +55,7 @@
             </form>
         @endif
         <button class="icon-button" type="button" aria-label="Trợ giúp" data-open="help">?</button>
+        <a class="icon-button" href="{{ route('admin.thongbao') }}" aria-label="Thông báo">◉</a>
         <button class="profile" type="button" data-open="profile">
             <span class="avatar">{{ $adminInitials }}</span>
             <span class="profile-name">{{ $adminName }}<span class="profile-id">Phòng Đào tạo · Quản trị viên</span></span>
@@ -73,13 +81,20 @@
             <a href="{{ route('admin.thongbao') }}" @class(['active' => request()->is('admin/thong-bao*')])>
                 <span class="nav-icon" aria-hidden="true">◉</span>Thông báo
             </a>
+            <a href="{{ route('admin.lichhoc') }}" @class(['active'=>$screen==='lich-hoc'])><span class="nav-icon">▥</span>Quản lý lịch học</a>
+            <a href="{{ route('admin.nguyenvong') }}" @class(['active'=>$screen==='nguyen-vong'])><span class="nav-icon">◇</span>Lớp nguyện vọng</a>
+            <a href="{{ route('admin.hocphi') }}" @class(['active' => request()->routeIs('admin.hocphi')])><span class="nav-icon">₫</span>Quản lý học phí</a>
         </nav>
-        <div class="sidebar-note"><strong>{{ $sidebar[$screen][0] }}</strong><p>{{ $sidebar[$screen][1] }}</p></div>
+        <div class="sidebar-note"><strong>{{ $sidebar[$screen][0] ?? 'Học phí' }}</strong><p>{{ $sidebar[$screen][1] ?? 'Quản lý đơn giá và đối soát giao dịch.' }}</p></div>
     </aside>
     <main>
+        @if(in_array($screen,['lich-hoc','nguyen-vong']))
+            @if(session('success'))<p class="lc-alert" role="status">{{ session('success') }}</p>@endif
+            @if($errors->any())<p class="lc-alert bad" role="alert">{{ $errors->first() }}</p>@endif
+        @endif
         @yield('content')
-        @if (!in_array($screen, ['dashboard', 'nguoi-dung', 'ho-so', 'mon-hoc', 'dot-dang-ky', 'hoc-ky', 'lop-hoc-phan', 'thong-bao'], true))
-            <p class="preview-note">Các khối và danh mục chưa nối API đang dùng dữ liệu mẫu.</p>
+        @if (request()->routeIs('admin.hocphi', 'admin.thongbao'))
+            @include('portal.confirm')
         @endif
     </main>
 </div>

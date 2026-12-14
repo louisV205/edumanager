@@ -551,18 +551,14 @@
 
     <div class="top-actions">
 
-      <select class="term-select" aria-label="Học kỳ">
-        <option>Học kỳ 1 · 2026–2027</option>
-        <option>Học kỳ 2 · 2025–2026</option>
-        <option>Học kỳ 1 · 2025–2026</option>
-      </select>
+      <span class="term-select">{{ \App\Models\Semester::where('is_active',true)->first()?->displayName() ?? 'Chưa có học kỳ hiện tại' }}</span>
 
 
 
       <a href="{{ route('sinhvien.thongbao') }}"
          class="icon-button notification-button"
          aria-label="Thông báo">
-        ♧
+        ◉
         @if (auth()->user()->hasUnreadNotifications())<span class="notification-dot"></span>@endif
       </a>
 
@@ -601,17 +597,17 @@
           Dashboard
         </a>
 
-        <a href="{{ route('sinhvien.dangky') }}"">
+        <a href="{{ route('sinhvien.dangky') }}">
           <span class="nav-icon">▤</span>
           Đăng ký học phần
         </a>
 
-        <a href="{{ route('sinhvien.thoikhoabieu') }}"">
+        <a href="{{ route('sinhvien.thoikhoabieu') }}">
           <span class="nav-icon">▦</span>
           Thời khóa biểu
         </a>
 
-        <a href="{{ route('sinhvien.ketqua') }}"">
+        <a href="{{ route('sinhvien.ketqua') }}">
           <span class="nav-icon">◷</span>
           Kết quả học tập
         </a>
@@ -620,6 +616,7 @@
           <span class="nav-icon">◉</span>
           Thông báo
         </a>
+          <a href="{{ route('sinhvien.hocphi') }}"><span class="nav-icon">₫</span>Học phí &amp; thanh toán</a>
 
       </nav>
 

@@ -133,7 +133,7 @@
           </select>
         </form>
 
-        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo" style="text-decoration:none; cursor:pointer;">♧</a>
+        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo" style="text-decoration:none; cursor:pointer;">◉</a>
         <a href="{{ route('sinhvien.hoso') }}" class="profile" style="text-decoration:none; cursor:pointer;"><div class="avatar">{{ mb_substr($student->fullname, 0, 1) }}</div>
           <div class="profile-name">{{ $student->fullname }}<span class="profile-id">Sinh viên · {{ $student->student_code }}</span></div></a>
         <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
@@ -147,10 +147,11 @@
         <div class="side-label">Không gian sinh viên</div>
         <nav class="nav" aria-label="Điều hướng chính">
           <a href="{{ route('sinhvien.dashboard') }}"><span class="nav-icon">⌂</span>Dashboard</a>
-          <a class="active" href="{{ route('sinhvien.dangky') }}" aria-current="page""><span class="nav-icon">▤</span>Đăng ký học phần</a>
-          <a href="{{ route('sinhvien.thoikhoabieu') }}""><span class="nav-icon">▦</span>Thời khóa biểu</a>
-          <a href="{{ route('sinhvien.ketqua') }}""><span class="nav-icon">◷</span>Kết quả học tập</a>
+          <a class="active" href="{{ route('sinhvien.dangky') }}" aria-current="page"><span class="nav-icon">▤</span>Đăng ký học phần</a>
+          <a href="{{ route('sinhvien.thoikhoabieu') }}"><span class="nav-icon">▦</span>Thời khóa biểu</a>
+          <a href="{{ route('sinhvien.ketqua') }}"><span class="nav-icon">◷</span>Kết quả học tập</a>
           <a href="{{ route('sinhvien.thongbao') }}"><span class="nav-icon">◉</span>Thông báo</a>
+          <a href="{{ route('sinhvien.hocphi') }}"><span class="nav-icon">₫</span>Học phí &amp; thanh toán</a>
         </nav>
         <div class="sidebar-note"><strong>Hỗ trợ đăng ký</strong><p>Kiểm tra thời gian mở đăng ký và lịch học trước khi chọn lớp.</p></div>
       </aside>
@@ -187,6 +188,35 @@
           <span @class(['period-state', 'closed' => !$period])>{{ $period ? 'ĐANG MỞ' : 'ĐÃ ĐÓNG' }}</span>
         </section>
 
+        @if ($options->isNotEmpty())
+          <section class="card" style="margin-bottom:18px;padding:16px 20px">
+            <h2 class="card-title">Nguyện vọng học lại và cải thiện</h2>
+            <p class="card-subtitle">Đơn giá gấp 2 lần tín chỉ thường. Gửi nguyện vọng chưa phải đăng ký học phần.</p>
+            @foreach ($options as $option)
+              @php $wish = $wishes->get($option->course_id); @endphp
+              <div class="selected-item">
+                <div><strong>{{ $option->course_code }} · {{ $option->course_name }}</strong>
+                  <small>{{ $option->study_type === 'retake' ? 'Học lại' : 'Học cải thiện' }}</small></div>
+                @if ($registered->contains('course_id', $option->course_id))
+                  <span class="count-pill">Đã đăng ký</span>
+                @elseif ($wish?->status === 'opened' && $wish->class_status === 'Đang mở')
+                  <a class="outline-button" href="{{ route('sinhvien.dangky', ['semester_id'=>$semester->id,'q'=>$wish->section_code]) }}">Xem lớp {{ $wish->section_code }} →</a>
+                @elseif ($wish)
+                  <span class="count-pill">{{ ['pending'=>'Đang chờ duyệt','rejected'=>'Đã từ chối','withdrawn'=>'Đã rút','opened'=>'Lớp đã đóng'][$wish->status] }}</span>
+                @else
+                  <form method="POST" action="{{ route('sinhvien.nguyenvong') }}">
+                    @csrf
+                    <input type="hidden" name="semester_id" value="{{ $semester->id }}">
+                    <input type="hidden" name="course_id" value="{{ $option->course_id }}">
+                    <button class="outline-button" type="submit" @disabled(!$student->canEnroll())>Gửi nguyện vọng</button>
+                  </form>
+                @endif
+              </div>
+            @endforeach
+          </section>
+        @endif
+
+        @if ($billed)<p class="card" style="padding:14px">Học phí đã chốt. Liên hệ Phòng Đào tạo để điều chỉnh đăng ký.</p>@endif
         <div class="content-grid">
           <div class="left-column">
             <section class="card">
@@ -218,11 +248,14 @@
                     @forelse ($sections as $section)
                       @php
                         $alreadyRegistered = in_array($section->id, $registeredIds, true);
+                        $sameCourse = !$alreadyRegistered && $registered->contains('course_id', $section->course_id);
+                        $requested = $section->section_type === 'requested';
+                        $eligible = !$requested || $options->has($section->course_id);
                         $full = $section->occupied_count >= $section->capacity;
                       @endphp
                       <tr>
                         <td><span class="course-code">{{ $section->section_code }}</span></td>
-                        <td><div class="course-name">{{ $section->course?->course_name }}<span class="subcell">{{ $section->course?->course_code }} · {{ $section->course?->course_type }}</span></div></td>
+                        <td><div class="course-name">{{ $section->course?->course_name }}<span class="subcell">{{ $section->course?->course_code }} · {{ $requested ? 'Nguyện vọng · ×2' : $section->course?->course_type }}</span></div></td>
                         <td>{{ $section->lecturer?->fullname ?? 'Chưa phân công' }}</td>
                         <td class="schedule">
                           @forelse ($section->schedules as $slot)
@@ -241,12 +274,12 @@
                           <form method="POST" action="{{ route('sinhvien.dangky.store', $section) }}" data-student-confirm="register"
                                 data-course="{{ $section->course?->course_name }}"
                                 data-code="{{ $section->section_code }}"
-                                data-credits="{{ $section->course?->credits ?? 0 }} tín chỉ"
+                                data-credits="{{ $section->course?->credits ?? 0 }} tín chỉ{{ $requested ? ' · Đơn giá gấp đôi' : '' }}"
                                 data-schedule="{{ $section->schedules->map(fn ($slot) => $slot->day_of_week_text.' · '.substr($slot->start_time, 0, 5).'–'.substr($slot->end_time, 0, 5).' · '.$slot->room)->implode("
 ") ?: 'Chưa xếp lịch' }}">
                             @csrf
-                            <button class="btn-add" type="submit" @disabled(!$student->canEnroll() || !$period || $full || $alreadyRegistered || $section->rosterClosed() || in_array($section->id, $gradedIds))>
-                              {{ $alreadyRegistered ? 'Đã đăng ký' : ($full ? 'Đã đủ sĩ số' : '＋ Đăng ký') }}
+                            <button class="btn-add" type="submit" @disabled(!$student->canEnroll() || !$period || $billed || $sameCourse || !$eligible || $full || $alreadyRegistered || $section->rosterClosed() || in_array($section->id, $gradedIds))>
+                              {{ $alreadyRegistered ? 'Đã đăng ký' : ($sameCourse ? 'Đã có lớp' : (!$eligible ? 'Không đủ điều kiện' : ($full ? 'Đã đủ sĩ số' : '＋ Đăng ký'))) }}
                             </button>
                           </form>
                         </td>
@@ -284,7 +317,7 @@
                 @forelse ($registered as $section)
                   <div class="selected-item">
                     <div><strong>{{ $section->section_code }} · {{ $section->course?->course_name }}</strong><small>{{ $section->course?->credits ?? 0 }} tín chỉ</small></div>
-                    @if ($period && $student->canEnroll() && !$section->rosterClosed() && !in_array($section->id, $gradedIds))
+                    @if (!$billed && $period && $student->canEnroll() && !$section->rosterClosed() && !in_array($section->id, $gradedIds))
                       <form method="POST" action="{{ route('sinhvien.dangky.destroy', $section) }}" data-student-confirm="cancel"
                             data-course="{{ $section->course?->course_name }}" data-code="{{ $section->section_code }}">
                         @csrf

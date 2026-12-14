@@ -4,7 +4,9 @@ use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HocKyController as AdminHocKyController;
 use App\Http\Controllers\Admin\HocPhiController as AdminFees;
+use App\Http\Controllers\Admin\LichHocController;
 use App\Http\Controllers\Admin\LopHocPhanController as AdminLopHocPhanController;
+use App\Http\Controllers\Admin\NguyenVongController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\RegistrationPeriodController;
 use App\Http\Controllers\Admin\ThongBaoController as AdminThongBaoController;
@@ -79,6 +81,15 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::post('/thong-bao/{id}/len-lich', [AdminThongBaoController::class, 'schedule'])->name('thongbao.schedule');
     Route::delete('/thong-bao/{id}', [AdminThongBaoController::class, 'destroy'])->name('thongbao.destroy');
 
+    Route::get('/lich-hoc', [LichHocController::class, 'index'])->name('lichhoc');
+    Route::post('/lich-hoc/tao-lich', [LichHocController::class, 'generate'])->name('lichhoc.generate');
+    Route::post('/lich-hoc/buoi', [LichHocController::class, 'store'])->name('lichhoc.store');
+    Route::patch('/lich-hoc/buoi/{session}', [LichHocController::class, 'update'])->whereNumber('session')->name('lichhoc.update');
+    Route::post('/lich-hoc/ngay-nghi', [LichHocController::class, 'holiday'])->name('lichhoc.holiday');
+    Route::post('/lich-hoc/yeu-cau/{change}', [LichHocController::class, 'review'])->whereNumber('change')->name('lichhoc.review');
+    Route::get('/lop-nguyen-vong', [NguyenVongController::class, 'index'])->name('nguyenvong');
+    Route::post('/lop-nguyen-vong', [NguyenVongController::class, 'store'])->name('nguyenvong.store');
+    Route::patch('/lop-nguyen-vong/{wish}', [NguyenVongController::class, 'review'])->whereNumber('wish')->name('nguyenvong.review');
 
     Route::get('/hoc-phi', [AdminFees::class, 'index'])->name('hocphi');
     Route::post('/hoc-phi/don-gia', [AdminFees::class, 'rate'])->name('hocphi.rate');
@@ -94,6 +105,7 @@ Route::middleware(['auth', EnsureStudent::class])->prefix('sinhvien')->name('sin
     Route::get('/dashboard', StudentDashboardController::class)->name('dashboard');
     Route::get('/hoc-phi', [StudentFees::class, 'index'])->name('hocphi');
     Route::post('/hoc-phi/{invoice}/chuyen-khoan', [StudentFees::class, 'transfer'])->whereNumber('invoice')->name('hocphi.transfer');
+    Route::post('/nguyen-vong', [HocPhanController::class, 'wish'])->name('nguyenvong');
     Route::get('/dang-ky', [HocPhanController::class, 'index'])->name('dangky');
     Route::post('/dang-ky/{section}', [HocPhanController::class, 'store'])->whereNumber('section')->name('dangky.store');
     Route::delete('/dang-ky/{section}', [HocPhanController::class, 'destroy'])->whereNumber('section')->name('dangky.destroy');

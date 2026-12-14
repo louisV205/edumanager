@@ -116,7 +116,7 @@
           </select>
         </form>
 
-        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo">♧@if (auth()->user()->hasUnreadNotifications())<span class="notification-dot"></span>@endif</a>
+        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo">◉@if (auth()->user()->hasUnreadNotifications())<span class="notification-dot"></span>@endif</a>
         <a href="{{ route('sinhvien.hoso') }}" class="profile"><div class="avatar">{{ mb_substr($student->fullname, 0, 1) }}</div><div class="profile-name">{{ $student->fullname }}<span class="profile-id">Sinh viên · {{ $student->student_code }}</span></div></a>
         <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
           @csrf
@@ -129,10 +129,11 @@
         <div class="side-label">Không gian sinh viên</div>
         <nav class="nav" aria-label="Điều hướng chính">
           <a href="{{ route('sinhvien.dashboard') }}"><span class="nav-icon">⌂</span>Dashboard</a>
-          <a href="{{ route('sinhvien.dangky') }}""><span class="nav-icon">▤</span>Đăng ký học phần</a>
-          <a href="{{ route('sinhvien.thoikhoabieu') }}""><span class="nav-icon">▦</span>Thời khóa biểu</a>
-          <a class="active" href="{{ route('sinhvien.ketqua') }}" aria-current="page""><span class="nav-icon">◷</span>Kết quả học tập</a>
+          <a href="{{ route('sinhvien.dangky') }}"><span class="nav-icon">▤</span>Đăng ký học phần</a>
+          <a href="{{ route('sinhvien.thoikhoabieu') }}"><span class="nav-icon">▦</span>Thời khóa biểu</a>
+          <a class="active" href="{{ route('sinhvien.ketqua') }}" aria-current="page"><span class="nav-icon">◷</span>Kết quả học tập</a>
           <a href="{{ route('sinhvien.thongbao') }}"><span class="nav-icon">◉</span>Thông báo</a>
+          <a href="{{ route('sinhvien.hocphi') }}"><span class="nav-icon">₫</span>Học phí &amp; thanh toán</a>
         </nav>
         <div class="sidebar-note"><strong>Tra cứu điểm</strong><p>Kết quả được cập nhật theo học kỳ sau khi Phòng Đào tạo công bố điểm.</p></div>
       </aside>
