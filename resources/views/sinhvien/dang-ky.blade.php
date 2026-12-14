@@ -117,7 +117,7 @@
   </style>
   <link rel="stylesheet" href="{{ asset('css/student-ui.css') }}">
   <script src="{{ asset('js/student-ui.js') }}" defer></script>
-</head>
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}"></head>
 <body class="student-portal student-dang-ky">
   <div class="app">
     <header class="topbar">
@@ -260,10 +260,7 @@
               <div class="table-foot">
                 <span>Hiển thị {{ $sections->firstItem() ?? 0 }}–{{ $sections->lastItem() ?? 0 }} trong {{ $sections->total() }} lớp học phần</span>
                 @if ($sections->hasPages())
-                  <nav class="pagination-links" aria-label="Phân trang">
-                    @if ($sections->previousPageUrl())<a href="{{ $sections->previousPageUrl() }}">Trang trước</a>@endif
-                    @if ($sections->nextPageUrl())<a href="{{ $sections->nextPageUrl() }}">Trang sau</a>@endif
-                  </nav>
+                  @include('portal.pager',['paginator'=>$sections])
                 @endif
               </div>
             </section>
