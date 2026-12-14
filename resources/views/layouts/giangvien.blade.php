@@ -21,11 +21,16 @@
 
       <div class="top-actions">
         <form method="GET" action="{{ url()->current() }}" style="margin:0;">
+          @foreach(request()->only(['keyword', 'status', 'status_filter', 'tab', 'week']) as $qKey => $qVal)
+            @if(is_scalar($qVal) && (string) $qVal !== '')
+              <input type="hidden" name="{{ $qKey }}" value="{{ $qVal }}" />
+            @endif
+          @endforeach
           <select name="semester_id" class="term-select" aria-label="Học kỳ" onchange="this.form.submit()">
             @if(isset($semesters) && count($semesters) > 0)
               @foreach($semesters as $sem)
                 <option value="{{ $sem->id }}" {{ isset($activeSemester) && $activeSemester->id === $sem->id ? 'selected' : '' }}>
-                  {{ $sem->semester_name }} · {{ $sem->academic_year }}
+                  {{ preg_match('/\d{4}/', (string) $sem->semester_name) ? $sem->semester_name : ($sem->semester_name . ' · ' . $sem->academic_year) }}
                 </option>
               @endforeach
             @else
@@ -33,9 +38,6 @@
             @endif
           </select>
         </form>
-        <a href="{{ url('/giang-vien/thong-bao') }}" class="icon-button notification-button" aria-label="Thông báo" title="Thông báo">
-          ♧@if(($unreadNoticeCount ?? 0) > 0)<span class="notification-dot"></span>@endif
-        </a>
         <a href="{{ url('/giang-vien/ho-so') }}" class="profile" style="text-decoration: none; color: inherit; cursor: pointer;">
           <div class="avatar">{{ $userInitials ?? 'MA' }}</div>
           <div class="profile-info">
@@ -43,9 +45,12 @@
             <span class="profile-id">Giảng viên · {{ $userCode ?? 'GV00128' }}</span>
           </div>
         </a>
-        <a href="{{ route('logout') }}" class="icon-button" aria-label="Đăng xuất" title="Đăng xuất" style="text-decoration: none; color: #dc2626; font-size: 15px;">
-          ⎋
-        </a>
+        <form action="{{ route('logout') }}" method="POST" style="margin: 0;">
+          @csrf
+          <button type="submit" aria-label="Đăng xuất" style="height: 36px; padding: 0 14px; border: 1px solid #d9e1e8; border-radius: 9px; background: #fff; color: #17324d; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;">
+            Đăng xuất
+          </button>
+        </form>
       </div>
     </header>
 
@@ -68,7 +73,11 @@
               <span class="nav-icon">✓</span>Nhập điểm
             </a>
             <a class="{{ request()->is('giang-vien/thong-bao*') ? 'active' : '' }}" href="{{ url('/giang-vien/thong-bao') }}">
-              <span class="nav-icon">◉</span>Thông báo
+              <span class="nav-icon">◉</span>
+              <span style="flex: 1;">Thông báo</span>
+              @if(($unreadNoticeCount ?? 0) > 0)
+                <span class="sidebar-unread-badge" style="min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #e26a5c; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;">{{ $unreadNoticeCount }}</span>
+              @endif
             </a>
             <a class="{{ request()->is('giang-vien/ho-so*') ? 'active' : '' }}" href="{{ url('/giang-vien/ho-so') }}">
               <span class="nav-icon">●</span>Hồ sơ cá nhân

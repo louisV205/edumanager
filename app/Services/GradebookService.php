@@ -12,7 +12,9 @@ class GradebookService
 {
     public function save(Lecturer $lecturer, string $code, array $rows, string $action): void
     {
-        DB::transaction(function () use ($lecturer, $code, $rows, $action) {
+        $incompleteForFinish = false;
+
+        DB::transaction(function () use ($lecturer, $code, $rows, $action, &$incompleteForFinish) {
             $section = CourseSection::where('section_code', $code)->lockForUpdate()->firstOrFail();
             abort_unless($section->lecturer_id === $lecturer->id, 403);
             if ($section->gradesLocked()) {
@@ -53,7 +55,10 @@ class GradebookService
             $activeGrades = $section->grades()->whereIn('student_id', $ids);
             $complete = (clone $activeGrades)->complete()->count();
             if ($action !== 'draft' && $complete !== $ids->count()) {
-                throw ValidationException::withMessages(['grades' => 'Chưa đủ điểm của cả lớp. Hãy lưu nháp để nhập tiếp.']);
+                $section->grade_status = $activeGrades->exists() ? 'Đang nhập' : 'Chưa nhập';
+                $section->save();
+                $incompleteForFinish = true;
+                return;
             }
 
             if ($action === 'publish') {
@@ -69,6 +74,10 @@ class GradebookService
             }
             $section->save();
         });
+
+        if ($incompleteForFinish) {
+            throw ValidationException::withMessages(['grades' => 'Đã lưu tạm điểm vừa nhập, nhưng chưa đủ điểm của cả lớp để hoàn tất. Hãy nhập đủ điểm tất cả sinh viên hoặc dùng Lưu nháp.']);
+        }
     }
 
     private function scores(array $row): array

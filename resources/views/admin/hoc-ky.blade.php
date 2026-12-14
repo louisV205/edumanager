@@ -4,6 +4,7 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
+<style>.sidebar { display: block; }</style>
 @endpush
 
 @section('content')
@@ -174,28 +175,34 @@
       </div>
       <form action="{{ route('admin.hocky.store') }}" method="POST">
         @csrf
+        <input type="hidden" name="_modal" value="create" />
+        @if($errors->any() && old('_modal') === 'create')
+          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+            ⚠ {{ $errors->first() }}
+          </div>
+        @endif
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="createCode">Mã học kỳ *</label>
-          <input type="text" id="createCode" name="semester_code" class="admin-modal-input" placeholder="VD: HK1-2027-2028" required />
+          <input type="text" id="createCode" name="semester_code" class="admin-modal-input" value="{{ old('_modal') === 'create' ? old('semester_code') : '' }}" placeholder="VD: HK1-2027-2028" required />
         </div>
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="createName">Tên học kỳ / Năm học *</label>
-          <input type="text" id="createName" name="semester_full_name" class="admin-modal-input" placeholder="VD: Học kỳ 1 · Năm học 2027–2028" required />
+          <input type="text" id="createName" name="semester_full_name" class="admin-modal-input" value="{{ old('_modal') === 'create' ? old('semester_full_name') : '' }}" placeholder="VD: Học kỳ 1 · Năm học 2027–2028" required />
         </div>
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="createStart">Ngày bắt đầu *</label>
-          <input type="date" id="createStart" name="start_date" class="admin-modal-input" required />
+          <input type="date" id="createStart" name="start_date" class="admin-modal-input" value="{{ old('_modal') === 'create' ? old('start_date') : '' }}" required />
         </div>
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="createEnd">Ngày kết thúc *</label>
-          <input type="date" id="createEnd" name="end_date" class="admin-modal-input" required />
+          <input type="date" id="createEnd" name="end_date" class="admin-modal-input" value="{{ old('_modal') === 'create' ? old('end_date') : '' }}" required />
         </div>
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="createStatus">Trạng thái *</label>
           <select id="createStatus" name="status" class="admin-modal-input" required>
-            <option value="Sắp diễn ra">Sắp diễn ra</option>
-            <option value="Đang diễn ra">Đang diễn ra</option>
-            <option value="Đã kết thúc">Đã kết thúc</option>
+            @foreach(['Sắp diễn ra', 'Đang diễn ra', 'Đã kết thúc'] as $stOpt)
+              <option value="{{ $stOpt }}" @selected(old('_modal') === 'create' && old('status') === $stOpt)>{{ $stOpt }}</option>
+            @endforeach
           </select>
         </div>
         <div class="admin-modal-actions">
@@ -250,6 +257,13 @@
       <form id="editForm" method="POST">
         @csrf
         @method('PUT')
+        <input type="hidden" name="_modal" value="edit" />
+        <input type="hidden" name="_edit_id" id="editSemIdHidden" value="{{ old('_modal') === 'edit' ? old('_edit_id') : '' }}" />
+        @if($errors->any() && old('_modal') === 'edit')
+          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+            ⚠ {{ $errors->first() }}
+          </div>
+        @endif
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="editCode">Mã học kỳ</label>
           <input type="text" id="editCode" name="semester_code" class="admin-modal-input" required />
@@ -356,6 +370,7 @@
 
   function openEditModal(sem) {
     document.getElementById('editForm').action = '/admin/hoc-ky/' + sem.id;
+    document.getElementById('editSemIdHidden').value = sem.id;
     document.getElementById('editCode').value = sem.semester_code;
     document.getElementById('editName').value = sem.full_label;
     document.getElementById('editStart').value = sem.start_date;
@@ -380,5 +395,18 @@
       }
     });
   });
+
+  @if($errors->any() && old('_modal') === 'create')
+    openCreateModal();
+  @elseif($errors->any() && old('_modal') === 'edit' && old('_edit_id'))
+    openEditModal({
+      id: @json(old('_edit_id')),
+      semester_code: @json(old('semester_code', '')),
+      full_label: @json(old('semester_full_name', '')),
+      start_date: @json(old('start_date', '')),
+      end_date: @json(old('end_date', '')),
+      status: @json(old('status', 'Sắp diễn ra')),
+    });
+  @endif
 </script>
 @endpush

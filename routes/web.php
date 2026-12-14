@@ -78,7 +78,7 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::post('/thong-bao/{id}/len-lich', [AdminThongBaoController::class, 'schedule'])->name('thongbao.schedule');
     Route::delete('/thong-bao/{id}', [AdminThongBaoController::class, 'destroy'])->name('thongbao.destroy');
 
-    Route::view('/tai-khoan', 'admin.ho-so')->name('hoso');
+    Route::view('/tai-khoan', 'admin.ho-so', ['screen' => 'tai-khoan'])->name('hoso');
 });
 
 // --- LUỒNG SINH VIÊN ---

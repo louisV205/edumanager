@@ -2,6 +2,24 @@
 
 @section('title', 'EduManager — Thời khóa biểu giảng viên')
 
+@push('styles')
+<style>
+  @media print {
+    @page { size: landscape; margin: 12mm; }
+    body { background: #fff !important; }
+    .topbar, .sidebar, .breadcrumb, .week-toolbar, .scope-note { display: none !important; }
+    .layout { display: block !important; min-height: 0 !important; }
+    main { padding: 0 !important; margin: 0 !important; width: 100% !important; }
+    .calendar-card { border: 1px solid #cbd5e1 !important; box-shadow: none !important; break-inside: avoid; }
+    .calendar-scroll { overflow: visible !important; }
+    .class-block, .day-heading.today, .day-cell.today, .term-badge {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  }
+</style>
+@endpush
+
 @section('content')
   <!-- Breadcrumb điều hướng quay về Dashboard -->
   <div class="breadcrumb">

@@ -4,6 +4,7 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
+<style>.sidebar { display: block; }</style>
 @endpush
 
 @section('sidebar_note')
@@ -283,8 +284,14 @@
 
       <form action="{{ route('admin.thongbao.store') }}" method="POST" id="createNoticeForm">
         @csrf
-        <input type="hidden" name="status" id="createNoticeStatusHidden" value="Đã thông báo" />
-        <input type="hidden" name="published_at" id="createNoticePublishedAtHidden" value="" />
+        <input type="hidden" name="_modal" value="create" />
+        <input type="hidden" name="status" id="createNoticeStatusHidden" value="{{ old('_modal') === 'create' ? old('status', 'Đã thông báo') : 'Đã thông báo' }}" />
+        <input type="hidden" name="published_at" id="createNoticePublishedAtHidden" value="{{ old('_modal') === 'create' ? old('published_at', '') : '' }}" />
+        @if($errors->any() && old('_modal') === 'create')
+          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+            ⚠ {{ $errors->first() }}
+          </div>
+        @endif
 
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="createNoticeTitle">Tiêu đề</label>
@@ -293,6 +300,7 @@
             id="createNoticeTitle"
             name="title"
             class="admin-modal-input"
+            value="{{ old('_modal') === 'create' ? old('title') : '' }}"
             placeholder="VD: Thông báo lịch nghỉ lễ"
             oninput="document.getElementById('createLiveSubtitle').textContent = this.value.trim() || 'Soạn thông báo học vụ mới'"
             required
@@ -302,9 +310,9 @@
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="createNoticeScope">Phạm vi người nhận</label>
           <select id="createNoticeScope" name="scope" class="admin-modal-input" required>
-            <option value="Toàn trường">Toàn trường</option>
-            <option value="Sinh viên">Sinh viên</option>
-            <option value="Giảng viên">Giảng viên</option>
+            @foreach(['Toàn trường', 'Sinh viên', 'Giảng viên'] as $scOpt)
+              <option value="{{ $scOpt }}" @selected(old('_modal') === 'create' && old('scope') === $scOpt)>{{ $scOpt }}</option>
+            @endforeach
           </select>
         </div>
 
@@ -317,7 +325,7 @@
             style="min-height: 112px;"
             placeholder="Nhập nội dung thông báo gửi đến người nhận..."
             required
-          ></textarea>
+          >{{ old('_modal') === 'create' ? old('content') : '' }}</textarea>
         </div>
 
         <div class="create-notice-footer">
@@ -344,13 +352,19 @@
       </div>
       <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 20px;" id="scheduleNoticeSubtitle">Thông báo lịch nghỉ lễ · Toàn trường</div>
 
+      @if($errors->any() && old('_modal') === 'schedule')
+        <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+          ⚠ {{ $errors->first() }}
+        </div>
+      @endif
+
       <div class="admin-modal-field">
         <label class="admin-modal-label" for="scheduleDateTimeInput">Thời điểm gửi</label>
         <input
           type="datetime-local"
           id="scheduleDateTimeInput"
           class="admin-modal-input"
-          min="{{ now('Asia/Ho_Chi_Minh')->addMinute()->format('Y-m-d\TH:i') }}" required
+          min="{{ now('Asia/Ho_Chi_Minh')->addMinute()->format('Y-m-d\TH:i') }}"
           required
         />
       </div>
@@ -358,6 +372,9 @@
       <!-- Form ẩn dùng khi lên lịch cho thông báo đã có sẵn -->
       <form id="existingScheduleForm" method="POST" style="display:none;">
         @csrf
+        <input type="hidden" name="_modal" value="schedule" />
+        <input type="hidden" name="_edit_id" id="existingScheduleIdHidden" />
+        <input type="hidden" name="_subtitle" id="existingScheduleSubHidden" />
         <input type="hidden" name="published_at" id="existingSchedulePublishedAt" />
       </form>
 
@@ -411,6 +428,13 @@
       <form id="editNoticeForm" method="POST">
         @csrf
         @method('PUT')
+        <input type="hidden" name="_modal" value="edit" />
+        <input type="hidden" name="_edit_id" id="editNoticeIdHidden" />
+        @if($errors->any() && old('_modal') === 'edit')
+          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+            ⚠ {{ $errors->first() }}
+          </div>
+        @endif
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="editNoticeTitle">Tiêu đề</label>
           <input type="text" id="editNoticeTitle" name="title" class="admin-modal-input" required />
@@ -540,6 +564,8 @@
     } else if (activeNotice) {
       const form = document.getElementById('existingScheduleForm');
       form.action = '/admin/thong-bao/' + activeNotice.id + '/len-lich';
+      document.getElementById('existingScheduleIdHidden').value = activeNotice.id;
+      document.getElementById('existingScheduleSubHidden').value = activeNotice.title + ' · ' + (activeNotice.scope || '');
       document.getElementById('existingSchedulePublishedAt').value = dtVal;
       form.submit();
     }
@@ -591,6 +617,7 @@
   function openNoticeEdit(item) {
     activeNotice = item;
     document.getElementById('editNoticeForm').action = '/admin/thong-bao/' + item.id;
+    document.getElementById('editNoticeIdHidden').value = item.id;
     document.getElementById('editNoticeSubtitle').textContent = item.title;
     document.getElementById('editNoticeTitle').value = item.title;
     const scope = document.getElementById('editNoticeScope');
@@ -617,5 +644,22 @@
       }
     });
   });
+
+  @if($errors->any() && old('_modal') === 'create')
+    openCreateNoticeModal();
+  @elseif($errors->any() && old('_modal') === 'edit' && old('_edit_id'))
+    openNoticeEdit({
+      id: @json(old('_edit_id')),
+      title: @json(old('title', '')),
+      scope: @json(old('scope', 'Toàn trường')),
+      content: @json(old('content', '')),
+    });
+  @elseif($errors->any() && old('_modal') === 'schedule' && old('_edit_id'))
+    activeNotice = { id: @json(old('_edit_id')), title: @json(old('_subtitle', '')), scope: '' };
+    scheduleSourceMode = 'existing';
+    document.getElementById('scheduleNoticeSubtitle').textContent = @json(old('_subtitle', ''));
+    document.getElementById('scheduleDateTimeInput').value = @json(old('published_at', ''));
+    openNoticePopup('scheduleNoticeModal');
+  @endif
 </script>
 @endpush

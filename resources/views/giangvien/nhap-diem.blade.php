@@ -27,7 +27,7 @@
   @endif
 
   @if($errors->any())
-    <p role="alert" class="alert-toast">{{ $errors->first() }}</p>
+    <p role="alert" class="alert-toast" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;">{{ $errors->first() }}</p>
   @endif
   <section class="class-banner">
     <div>
@@ -42,7 +42,7 @@
       </div>
     </div>
     <div>
-      <select class="class-banner-select" aria-label="Chuyển lớp học phần" onchange="location.href='{{ route('giangvien.nhapdiem') }}?section=' + encodeURIComponent(this.value)">
+      <select class="class-banner-select" id="sectionSwitchSelect" aria-label="Chuyển lớp học phần">
         @foreach($classList as $c)
           <option value="{{ $c['code'] }}" {{ $selectedCode == $c['code'] ? 'selected' : '' }}>
             {{ $c['name'] }}
@@ -95,6 +95,17 @@
             <option value="Còn thiếu điểm" {{ $statusFilter === 'Còn thiếu điểm' ? 'selected' : '' }}>Còn thiếu điểm</option>
             <option value="Đã có điểm thành phần" {{ $statusFilter === 'Đã có điểm thành phần' ? 'selected' : '' }}>Đã có điểm thành phần</option>
           </select>
+          <button type="button" onclick="filterGrades()" style="height: 38px; padding: 0 14px; border: 1px solid #d9e1e8; border-radius: 8px; background: #fff; color: #17324d; font-size: 12.5px; font-weight: 600; cursor: pointer;">
+            Tìm kiếm
+          </button>
+          @if($selectedCode !== '')
+            <a href="{{ route('giangvien.nhapdiem', array_filter(['section' => $selectedCode, 'keyword' => $keyword, 'status_filter' => $statusFilter !== 'Tất cả sinh viên' ? $statusFilter : null, 'export' => 'csv'])) }}"
+               class="export-button"
+               style="height: 38px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #17324d; text-decoration: none;"
+               title="Xuất bảng điểm lớp {{ $selectedCode }} ra file CSV (mở được bằng Excel)">
+              ↓ Xuất CSV
+            </a>
+          @endif
         </div>
       </div>
 
@@ -144,13 +155,13 @@
                     @error('grades.'.$sv['id'].'.'.$field)<small role="alert">{{ $message }}</small>@enderror
                   </td>
                 @endforeach
-                <td style="text-align: center; font-weight: 700; color: #17324d;">
+                <td data-final-cell style="text-align: center; font-weight: 700; color: #17324d;">
                   {{ $sv['final_score'] ?? '—' }}
                   @if(($sv['letter_grade'] ?? '—') !== '—')
                     <span style="display:inline-block; margin-left:4px; padding:2px 6px; border-radius:5px; background:#e8f1f8; color:#245b8f; font-size:11px;">{{ $sv['letter_grade'] }}</span>
                   @endif
                 </td>
-                <td>
+                <td data-status-cell>
                   @if($sv['status'] === 'saved')
                     <span class="status-tag saved">{{ $sv['status_text'] }}</span>
                     @if(!empty($sv['status_time']))
@@ -184,17 +195,38 @@
           @endif
         </div>
       </section>
-      <div class="bottom-action-bar">
+      @php
+        $st = $currentClass['status'] ?? 'Chưa nhập';
+        $isPublished = in_array($st, ['Đã công bố', 'Đã khóa'], true) || $currentClass['is_locked'];
+        $isFinished = $st === 'Đã hoàn tất';
+      @endphp
+      <div class="bottom-action-bar" style="flex-wrap: wrap; gap: 12px;">
         <div>
           <strong id="gradeState">{{ $currentClass['status'] }}</strong>
           <div class="status-time">Lần lưu cuối {{ $lastSavedText }}</div>
+          <div style="margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px;">
+            <span style="padding: 2px 8px; border-radius: 999px; font-weight: 600; background: {{ !$isFinished && !$isPublished ? '#e8f1f8' : '#f1f5f9' }}; color: {{ !$isFinished && !$isPublished ? '#245b8f' : '#64748b' }};">
+              1. Nhập &amp; Lưu nháp
+            </span>
+            <span style="color: #94a3b8;">→</span>
+            <span style="padding: 2px 8px; border-radius: 999px; font-weight: 600; background: {{ $isFinished ? '#e8f1f8' : '#f1f5f9' }}; color: {{ $isFinished ? '#245b8f' : '#64748b' }};">
+              2. Hoàn tất bảng điểm
+            </span>
+            <span style="color: #94a3b8;">→</span>
+            <span style="padding: 2px 8px; border-radius: 999px; font-weight: 600; background: {{ $isPublished ? '#dcfce7' : '#f1f5f9' }}; color: {{ $isPublished ? '#15803d' : '#64748b' }};">
+              3. Công bố &amp; Khóa
+            </span>
+          </div>
         </div>
         @if(!$currentClass['is_locked'] && $totalStudents > 0)
-          <div class="action-buttons">
+          <div class="action-buttons" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <button type="submit" name="action" value="draft" class="btn-draft">Lưu nháp</button>
             <button type="submit" name="action" value="finish" class="btn-save-grade">Hoàn tất bảng điểm</button>
             @if($currentClass['status'] === 'Đã hoàn tất')
-              <button type="submit" form="publishGrades" class="btn-save-grade">Công bố và khóa điểm</button>
+              <span style="width: 1px; height: 24px; background: #d9e1e8; margin: 0 4px;"></span>
+              <button type="submit" form="publishGrades" class="btn-save-grade" style="background: #0f766e; border-color: #0f766e;" title="Công bố điểm cho sinh viên và khóa chỉnh sửa">
+                🔒 Công bố và khóa điểm
+              </button>
             @endif
           </div>
         @endif
@@ -210,10 +242,49 @@
   <script>
     const gradeForm = document.getElementById('gradeForm');
     let changed = false;
+    function computeLetter(total, exam) {
+      if (total < 4 || exam < 4) return 'F';
+      if (total >= 8.5) return 'A';
+      if (total >= 8) return 'B+';
+      if (total >= 7) return 'B';
+      if (total >= 6.5) return 'C+';
+      if (total >= 5.5) return 'C';
+      if (total >= 5) return 'D+';
+      return 'D';
+    }
+
+    function updateRowPreview(row) {
+      const inputs = row.querySelectorAll('.score-input');
+      const finalCell = row.querySelector('[data-final-cell]');
+      const statusCell = row.querySelector('[data-status-cell]');
+      if (!inputs.length || !finalCell || !statusCell) return;
+
+      const vals = Array.from(inputs).map(el => el.value.trim());
+      const filled = vals.filter(v => v !== '');
+
+      if (filled.length === 3) {
+        const nums = vals.map(Number);
+        if (nums.every(n => !Number.isNaN(n) && n >= 0 && n <= 10)) {
+          const total = Math.round((nums[0] * 0.1 + nums[1] * 0.3 + nums[2] * 0.6) * 100) / 100;
+          const letter = computeLetter(total, nums[2]);
+          finalCell.innerHTML = total.toFixed(2) +
+            ' <span style="display:inline-block; margin-left:4px; padding:2px 6px; border-radius:5px; background:#e8f1f8; color:#245b8f; font-size:11px;">' + letter + '</span>';
+          statusCell.innerHTML = '<span class="status-tag pending">Chưa lưu</span>';
+          return;
+        }
+      }
+
+      finalCell.textContent = '—';
+      statusCell.innerHTML = filled.length > 0
+        ? '<span class="status-tag missing">Chưa đủ điểm</span>'
+        : '<span class="status-tag pending">Còn thiếu điểm</span>';
+    }
+
     gradeForm.addEventListener('input', event => {
       if (event.target.matches('.score-input')) {
         changed = true;
         document.getElementById('gradeState').textContent = 'Có thay đổi chưa lưu';
+        updateRowPreview(event.target.closest('tr'));
       }
     });
     window.addEventListener('beforeunload', event => {
@@ -231,7 +302,41 @@
         event.preventDefault();
       }
     });
+    function confirmLeaveIfDirty(message) {
+      if (!changed) return true;
+      if (confirm(message || 'Bạn đang có điểm thay đổi chưa lưu trên trang này. Nếu rời đi sẽ mất thay đổi chưa lưu. Bạn có muốn tiếp tục?')) {
+        changed = false;
+        return true;
+      }
+      return false;
+    }
+
+    const sectionSwitchEl = document.getElementById('sectionSwitchSelect');
+    if (sectionSwitchEl) {
+      sectionSwitchEl.addEventListener('change', function () {
+        if (!confirmLeaveIfDirty('Bạn đang có điểm thay đổi chưa lưu. Chuyển sang lớp khác sẽ mất dữ liệu vừa nhập. Tiếp tục?')) {
+          this.value = @json($selectedCode);
+          return;
+        }
+        location.href = '{{ route('giangvien.nhapdiem') }}?section=' + encodeURIComponent(this.value);
+      });
+    }
+
+    document.querySelectorAll('.pagination a').forEach(link => {
+      link.addEventListener('click', event => {
+        if (!confirmLeaveIfDirty('Bạn đang có điểm thay đổi chưa lưu ở trang này. Hãy bấm Lưu nháp trước khi chuyển trang, hoặc bấm OK để bỏ qua thay đổi.')) {
+          event.preventDefault();
+        }
+      });
+    });
+
+    let lastStatusFilterValue = gradeForm.querySelector('.filter-select').value;
     function filterGrades() {
+      if (!confirmLeaveIfDirty('Bạn đang có điểm thay đổi chưa lưu. Lọc danh sách sẽ tải lại trang và mất dữ liệu vừa nhập. Tiếp tục?')) {
+        gradeForm.querySelector('.filter-select').value = lastStatusFilterValue;
+        return;
+      }
+      lastStatusFilterValue = gradeForm.querySelector('.filter-select').value;
       const url = new URL(location.href);
       url.searchParams.set('keyword', gradeForm.elements.keyword.value);
       url.searchParams.set('status_filter', gradeForm.querySelector('.filter-select').value);

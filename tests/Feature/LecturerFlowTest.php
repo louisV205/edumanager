@@ -295,4 +295,53 @@ class LecturerFlowTest extends TestCase
             ->assertOk()->assertSee('Trang sau')->assertSee('keyword=WEB302')->assertDontSee('WEB302.11');
         $this->get('/giang-vien/lop-hoc-phan?keyword=WEB302&page=2')->assertSee('Trang trước')->assertSee('WEB302.11');
     }
+
+    public function test_lecturer_roster_modal_csv_export_and_semester_context(): void
+    {
+        $nextSemester = Semester::create([
+            'semester_code' => 'HK2-2026-2027',
+            'semester_name' => 'Học kỳ 2 · 2026–2027',
+            'academic_year' => '2026-2027',
+            'start_date' => '2027-01-20',
+            'end_date' => '2027-05-30',
+            'status' => 'Sắp diễn ra',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($this->lecturerUser);
+
+        // 1. Sidebar unread badge + không lặp năm học + hiển thị tín chỉ/khoa + danh sách SV trong modal
+        $classPage = $this->get('/giang-vien/lop-hoc-phan?keyword=WEB');
+        $classPage->assertOk()
+            ->assertSee('sidebar-unread-badge', false)
+            ->assertSee('3 tín chỉ · Khoa Công nghệ thông tin')
+            ->assertDontSee('Giảng viên: Nguyễn Minh Anh')
+            ->assertDontSee('Học kỳ 2 · 2026–2027 · 2026-2027')
+            ->assertSee('Học kỳ 2 · 2026–2027')
+            ->assertSee('22A10001')
+            ->assertSee('name="keyword" value="WEB"', false)
+            ->assertViewHas('danhSachLop', fn ($list) => ($list[0]['students_list'][0]['fullname'] ?? '') === 'Nguyễn An');
+
+        // 2. Chuyển học kỳ trên trang Nhập điểm khi URL cũ còn dính section kỳ trước không bị lỗi redirect
+        $switchRes = $this->get('/giang-vien/nhap-diem?semester_id='.$nextSemester->id.'&section=WEB302.01');
+        $switchRes->assertOk();
+
+        // Quay lại học kỳ 1, lưu điểm và xuất CSV bảng điểm
+        $this->get('/giang-vien/nhap-diem?semester_id='.$this->mySection->semester_id);
+        $this->post('/giang-vien/nhap-diem', [
+            'section_code' => 'WEB302.01',
+            'action' => 'draft',
+            'grades' => [
+                $this->student->id => ['attendance' => 8, 'midterm' => 7, 'final_exam' => 9],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $csv = $this->get('/giang-vien/nhap-diem?section=WEB302.01&export=csv');
+        $csv->assertOk();
+        $content = $csv->streamedContent();
+        $this->assertStringContainsString('22A10001', $content);
+        $this->assertStringContainsString('Nguyễn An', $content);
+        $this->assertStringContainsString('8.30', $content);
+        $this->assertStringContainsString('B+', $content);
+    }
 }

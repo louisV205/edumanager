@@ -520,10 +520,16 @@
         </form>
 
         <div class="resend-row">
-          <span class="resend-timer" id="resendTimerText">Bạn có thể gửi lại mã sau <span id="countdown">00:45</span></span>
+          <span class="resend-timer" id="resendTimerText">
+            @if(session('status'))
+              Bạn có thể gửi lại mã sau <span id="countdown">00:45</span>
+            @else
+              Bạn chưa nhận được mã?
+            @endif
+          </span>
           <form action="{{ route('password.resend') }}" method="POST" style="display:inline;">
             @csrf
-            <button type="submit" class="resend-btn" id="resendBtn">Gửi lại mã</button>
+            <button type="submit" class="resend-btn" id="resendBtn" @if(session('status')) disabled style="opacity:0.45;cursor:not-allowed;" @endif>Gửi lại mã</button>
           </form>
         </div>
 
@@ -577,20 +583,28 @@
         syncOtp();
       });
 
-      // Countdown 00:45
-      let remaining = 45;
+      // Countdown 00:45 khi vừa gửi mã mới
+      let remaining = {{ session('status') ? 45 : 0 }};
       const countdownEl = document.getElementById('countdown');
       const timerTextEl = document.getElementById('resendTimerText');
-      const interval = setInterval(() => {
-        remaining--;
-        if (remaining <= 0) {
-          clearInterval(interval);
-          timerTextEl.textContent = 'Bạn chưa nhận được mã?';
-        } else {
-          const sec = remaining < 10 ? '0' + remaining : remaining;
-          countdownEl.textContent = '00:' + sec;
-        }
-      }, 1000);
+      const resendBtn = document.getElementById('resendBtn');
+      if (remaining > 0) {
+        const interval = setInterval(() => {
+          remaining--;
+          if (remaining <= 0) {
+            clearInterval(interval);
+            timerTextEl.textContent = 'Bạn chưa nhận được mã?';
+            if (resendBtn) {
+              resendBtn.disabled = false;
+              resendBtn.style.opacity = '1';
+              resendBtn.style.cursor = 'pointer';
+            }
+          } else if (countdownEl) {
+            const sec = remaining < 10 ? '0' + remaining : remaining;
+            countdownEl.textContent = '00:' + sec;
+          }
+        }, 1000);
+      }
     })();
   </script>
 </body>
