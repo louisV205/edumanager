@@ -10,6 +10,7 @@ use App\Models\Enrollment;
 use App\Models\Lecturer;
 use App\Models\SectionSchedule;
 use App\Models\Semester;
+use App\Services\LichHocService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -172,7 +173,7 @@ class LopHocPhanController extends Controller
         $data = $request->validate($rules);
         $slot = $slots[$data['schedule_text']] + ['room' => trim($data['room'])];
 
-        DB::transaction(function () use ($section, $slot, $data) {
+        DB::transaction(function () use ($request, $section, $slot, $data) {
             $semester = Semester::lockForUpdate()->findOrFail($section->semester_id);
             if ($section->exists) {
                 $section = CourseSection::lockForUpdate()->findOrFail($section->id);
@@ -188,10 +189,20 @@ class LopHocPhanController extends Controller
                 throw ValidationException::withMessages(['lecturer_id' => 'Hãy chọn giảng viên đang công tác.']);
             }
 
-            $this->checkSchedule($section, $slot);
+            $planned = $section->exists && LichHocService::available() && DB::table('section_sessions')->where('section_id', $section->id)->exists();
+            if ($planned) {
+                $current = $section->schedules()->first();
+                if (! $current || $current->room !== $slot['room'] || $current->day_of_week != $slot['day_of_week'] || substr($current->start_time, 0, 5) !== substr($slot['start_time'], 0, 5)) {
+                    throw ValidationException::withMessages(['schedule' => 'Lớp đã có lịch theo ngày. Hãy điều chỉnh buổi tại Quản lý lịch học.']);
+                }
+            } else {
+                $this->checkSchedule($section, $slot);
+            }
             $section->save();
-            $section->schedules()->updateOrCreate([], $slot);
-            AdminActivity::record(auth()->user(), request()->route()->getName(), $section);
+            if (! $planned) {
+                $section->schedules()->updateOrCreate([], $slot);
+            }
+            AdminActivity::record($request->user(), $request->route()->getName(), $section);
         }, 3);
 
         return redirect()->route('admin.lophocphan')->with('success', 'Đã lưu lớp '.$section->section_code.'.');
@@ -226,16 +237,16 @@ class LopHocPhanController extends Controller
         }
     }
 
-    public function destroy(int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse
     {
-        DB::transaction(function () use ($id) {
+        DB::transaction(function () use ($request, $id) {
             $section = CourseSection::lockForUpdate()->findOrFail($id);
-            if ($section->enrollments()->exists() || $section->grades()->exists()
+            if ((LichHocService::available() && DB::table('section_sessions')->where('section_id', $id)->exists()) || $section->enrollments()->exists() || $section->grades()->exists()
                 || DB::table('attendance_records')->where('section_id', $id)->exists()) {
                 throw ValidationException::withMessages(['delete' => 'Lớp có lịch sử học vụ. Hãy chuyển trạng thái sang Đã kết thúc.']);
             }
             $section->delete();
-            AdminActivity::record(auth()->user(), 'admin.lophocphan.destroy', $section);
+            AdminActivity::record($request->user(), 'admin.lophocphan.destroy', $section);
         });
 
         return redirect()->route('admin.lophocphan')->with('success', 'Đã xóa lớp học phần.');

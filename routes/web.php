@@ -1,32 +1,31 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-use App\Http\Controllers\GiangVien\DashboardController as GiangVienDashboardController;
-use App\Http\Controllers\GiangVien\LopHocPhanController as GiangVienLopHocPhanController;
-use App\Http\Controllers\GiangVien\ThoiKhoaBieuController as GiangVienThoiKhoaBieuController;
-use App\Http\Controllers\GiangVien\DiemController as GiangVienDiemController;
-use App\Http\Controllers\GiangVien\ThongBaoController as GiangVienThongBaoController;
-use App\Http\Controllers\GiangVien\HoSoController as GiangVienHoSoController;
+use App\Http\Controllers\Admin\CourseController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HocKyController as AdminHocKyController;
 use App\Http\Controllers\Admin\LopHocPhanController as AdminLopHocPhanController;
+use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\RegistrationPeriodController;
 use App\Http\Controllers\Admin\ThongBaoController as AdminThongBaoController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
-use App\Http\Middleware\EnsureLecturer;
-use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Admin\ProfileController;
-use App\Http\Controllers\Admin\CourseController;
-use App\Http\Controllers\Admin\RegistrationPeriodController;
-use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\GiangVien\DashboardController as GiangVienDashboardController;
+use App\Http\Controllers\GiangVien\DiemController as GiangVienDiemController;
+use App\Http\Controllers\GiangVien\HoSoController as GiangVienHoSoController;
+use App\Http\Controllers\GiangVien\LopHocPhanController as GiangVienLopHocPhanController;
+use App\Http\Controllers\GiangVien\ThoiKhoaBieuController as GiangVienThoiKhoaBieuController;
+use App\Http\Controllers\GiangVien\ThongBaoController as GiangVienThongBaoController;
 use App\Http\Controllers\SinhVien\DashboardController as StudentDashboardController;
 use App\Http\Controllers\SinhVien\HocPhanController;
 use App\Http\Controllers\SinhVien\HoSoController as StudentProfileController;
 use App\Http\Controllers\SinhVien\KetQuaHocTapController;
 use App\Http\Controllers\SinhVien\ThongBaoController as StudentNotificationController;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureLecturer;
 use App\Http\Middleware\EnsureStudent;
 use App\Models\Semester;
+use Illuminate\Support\Facades\Route;
 
 // --- AUTHENTICATION ROUTES ---
 Route::get('/', function () {
@@ -78,6 +77,9 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::post('/thong-bao/{id}/len-lich', [AdminThongBaoController::class, 'schedule'])->name('thongbao.schedule');
     Route::delete('/thong-bao/{id}', [AdminThongBaoController::class, 'destroy'])->name('thongbao.destroy');
 
+
+
+    Route::patch('/tai-khoan', [UserController::class, 'contact'])->name('contact');
     Route::view('/tai-khoan', 'admin.ho-so')->name('hoso');
 });
 
@@ -101,7 +103,6 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.pr
 
     Route::get('/', [DashboardController::class, 'show'])->name('dashboard');
 
-    $catalogs['nguoi-dung']['rows'] = [];
     Route::get('/dot-dang-ky', function () use ($catalogs) {
         $screen = 'dot-dang-ky';
         $catalog = $catalogs[$screen];
@@ -128,6 +129,7 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/nguoi-dung')-
     Route::get('/{user}', [UserController::class, 'show'])->whereNumber('user')->name('show');
     Route::patch('/{user}', [UserController::class, 'update'])->whereNumber('user')->name('update');
     Route::patch('/{user}/trang-thai', [UserController::class, 'status'])->whereNumber('user')->name('status');
+    Route::post('/{user}/huong-dan', [UserController::class, 'guide'])->middleware('throttle:6,1')->whereNumber('user')->name('guide');
     Route::patch('/{user}/mat-khau', [UserController::class, 'password'])->whereNumber('user')->name('password');
     Route::delete('/{user}', [UserController::class, 'destroy'])->whereNumber('user')->name('destroy');
 });

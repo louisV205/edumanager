@@ -249,7 +249,7 @@
         <h3 class="admin-modal-title">Thao tác thông báo</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 14px; font-size:12px;" onclick="closeNoticePopup('actionNoticeModal')">Đóng</button>
       </div>
-      <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 18px;" id="actionNoticeSubtitle">Lịch khóa điểm giữa kỳ</div>
+      <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 18px;" id="actionNoticeSubtitle"></div>
 
       <button type="button" class="action-list-btn" onclick="triggerNoticeAction('detail')">
         <span>Xem chi tiết</span>
@@ -257,7 +257,7 @@
       <button type="button" class="action-list-btn" onclick="triggerNoticeAction('edit')">
         <span>Chỉnh sửa</span>
       </button>
-      <form id="quickPublishForm" method="POST" style="margin:0;">
+      <form id="quickPublishForm" data-confirm="Gửi thông báo này đến những người nhận trong phạm vi đã chọn?" data-submit="Phát hành" method="POST" style="margin:0;">
         @csrf
         <button type="submit" class="action-list-btn">
           <span id="quickPublishLabel">Phát hành / Gửi lại</span>
@@ -281,7 +281,7 @@
       </div>
       <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 18px;" id="createLiveSubtitle">Soạn thông báo học vụ mới</div>
 
-      <form action="{{ route('admin.thongbao.store') }}" method="POST" id="createNoticeForm">
+      <form action="{{ route('admin.thongbao.store') }}" method="POST" id="createNoticeForm" data-confirm="Xác nhận phát hành thông báo đến phạm vi người nhận đã chọn?" data-submit="Phát hành">
         @csrf
         <input type="hidden" name="status" id="createNoticeStatusHidden" value="Đã thông báo" />
         <input type="hidden" name="published_at" id="createNoticePublishedAtHidden" value="" />
@@ -376,7 +376,7 @@
         <h3 class="admin-modal-title">Chi tiết thông báo</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 14px; font-size:12px;" onclick="closeNoticePopup('detailNoticeModal')">Đóng</button>
       </div>
-      <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 18px;" id="detailNoticeSubtitle">Lịch khóa điểm giữa kỳ</div>
+      <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 18px;" id="detailNoticeSubtitle"></div>
 
       <div class="admin-modal-field">
         <label class="admin-modal-label">Phạm vi / Trạng thái</label>
@@ -406,7 +406,7 @@
         <h3 class="admin-modal-title">Chỉnh sửa thông báo</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 14px; font-size:12px;" onclick="closeNoticePopup('editNoticeModal')">Đóng</button>
       </div>
-      <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 18px;" id="editNoticeSubtitle">Lịch khóa điểm giữa kỳ</div>
+      <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 18px;" id="editNoticeSubtitle"></div>
 
       <form id="editNoticeForm" method="POST">
         @csrf
@@ -443,9 +443,7 @@
         <h3 class="admin-modal-title">Xóa thông báo?</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 14px; font-size:12px;" onclick="closeNoticePopup('deleteNoticeModal')">Đóng</button>
       </div>
-      <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 16px;" id="deleteNoticeSummary">
-        Lịch khóa điểm giữa kỳ
-      </div>
+      <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 16px;" id="deleteNoticeSummary"></div>
       <p style="font-size: 13px; color: #5b6673; line-height: 1.55;">
         Thông báo sẽ được gỡ khỏi danh sách quản lý. Hãy xác nhận trước khi tiếp tục.
       </p>
@@ -495,7 +493,13 @@
     if (!form.reportValidity()) return;
     document.getElementById('createNoticeStatusHidden').value = targetStatus;
     document.getElementById('createNoticePublishedAtHidden').value = '';
-    form.submit();
+    if (targetStatus === 'Đã thông báo') {
+      form.dataset.confirm = 'Gửi “' + document.getElementById('createNoticeTitle').value.trim() + '” đến ' + document.getElementById('createNoticeScope').value + '?';
+      form.dataset.submit = 'Phát hành';
+      form.requestSubmit();
+    } else {
+      form.submit();
+    }
   }
 
   function suggestSchedule(previous) {
@@ -528,10 +532,7 @@
   function confirmSchedulePublish() {
     const dtVal = document.getElementById('scheduleDateTimeInput').value;
     if (!document.getElementById('scheduleDateTimeInput').reportValidity()) return;
-    if (!dtVal) {
-      alert('Vui lòng chọn thời điểm gửi.');
-      return;
-    }
+    if (!dtVal) return;
 
     if (scheduleSourceMode === 'create') {
       document.getElementById('createNoticeStatusHidden').value = 'Đã lên lịch';

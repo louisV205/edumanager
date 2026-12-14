@@ -24,6 +24,7 @@
     </div>
   </div>
 
+  @if(session('success'))<p role="status">{{ session('success') }}</p>@endif
   <div class="profile-banner">
     <div class="profile-banner-left">
       <div class="profile-avatar-large">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</div>
@@ -82,6 +83,20 @@
         </div>
       </div>
       <div class="profile-contact-list">
+        <details @if($errors->contact->any()) open @endif>
+          <summary class="btn-subtle" style="cursor:pointer">Cập nhật thông tin liên hệ</summary>
+          <form method="post" action="{{ route('admin.contact') }}" style="display:grid;gap:12px;padding:12px 0">
+            @csrf @method('PATCH')
+            @if($errors->contact->any())<p role="alert">{{ $errors->contact->first() }}</p>@endif
+            @foreach(['email'=>'Email công tác','phone'=>'Điện thoại','address'=>'Phòng làm việc','current_password'=>'Mật khẩu hiện tại'] as $field=>$label)
+              <label style="display:grid;gap:6px">{{ $label }}
+                <input style="border:1px solid #d6e2ec;padding:10px;border-radius:8px" type="{{ $field==='current_password'?'password':($field==='email'?'email':'text') }}" name="{{ $field }}" value="{{ $field==='current_password'?'':old($field,auth()->user()->$field) }}" @required(in_array($field,['current_password','email']))>
+              </label>
+            @endforeach
+            <button class="btn-subtle">Lưu liên hệ</button>
+          </form>
+        </details>
+        <div class="profile-contact-row">Điện thoại · {{ auth()->user()->phone ?: 'Chưa cập nhật' }}</div>
         <div class="profile-contact-row">
           <div class="profile-contact-icon icon-mail">✉</div>
           <div>
