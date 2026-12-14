@@ -36,4 +36,9 @@ class Semester extends Model
     {
         return $this->hasMany(RegistrationPeriod::class);
     }
+
+    public function displayName(): string
+    {
+        return $this->semester_name.' · '.$this->academic_year;
+    }
 }
