@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HocKyController as AdminHocKyController;
+use App\Http\Controllers\Admin\HocPhiController as AdminFees;
 use App\Http\Controllers\Admin\LopHocPhanController as AdminLopHocPhanController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\RegistrationPeriodController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\GiangVien\ThoiKhoaBieuController as GiangVienThoiKhoaBi
 use App\Http\Controllers\GiangVien\ThongBaoController as GiangVienThongBaoController;
 use App\Http\Controllers\SinhVien\DashboardController as StudentDashboardController;
 use App\Http\Controllers\SinhVien\HocPhanController;
+use App\Http\Controllers\SinhVien\HocPhiController as StudentFees;
 use App\Http\Controllers\SinhVien\HoSoController as StudentProfileController;
 use App\Http\Controllers\SinhVien\KetQuaHocTapController;
 use App\Http\Controllers\SinhVien\ThongBaoController as StudentNotificationController;
@@ -78,6 +80,10 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::delete('/thong-bao/{id}', [AdminThongBaoController::class, 'destroy'])->name('thongbao.destroy');
 
 
+    Route::get('/hoc-phi', [AdminFees::class, 'index'])->name('hocphi');
+    Route::post('/hoc-phi/don-gia', [AdminFees::class, 'rate'])->name('hocphi.rate');
+    Route::post('/hoc-phi/chot', [AdminFees::class, 'finalize'])->name('hocphi.finalize');
+    Route::patch('/hoc-phi/giao-dich/{payment}', [AdminFees::class, 'review'])->whereNumber('payment')->name('hocphi.review');
 
     Route::patch('/tai-khoan', [UserController::class, 'contact'])->name('contact');
     Route::view('/tai-khoan', 'admin.ho-so')->name('hoso');
@@ -86,6 +92,8 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
 // --- LUỒNG SINH VIÊN ---
 Route::middleware(['auth', EnsureStudent::class])->prefix('sinhvien')->name('sinhvien.')->group(function () {
     Route::get('/dashboard', StudentDashboardController::class)->name('dashboard');
+    Route::get('/hoc-phi', [StudentFees::class, 'index'])->name('hocphi');
+    Route::post('/hoc-phi/{invoice}/chuyen-khoan', [StudentFees::class, 'transfer'])->whereNumber('invoice')->name('hocphi.transfer');
     Route::get('/dang-ky', [HocPhanController::class, 'index'])->name('dangky');
     Route::post('/dang-ky/{section}', [HocPhanController::class, 'store'])->whereNumber('section')->name('dangky.store');
     Route::delete('/dang-ky/{section}', [HocPhanController::class, 'destroy'])->whereNumber('section')->name('dangky.destroy');

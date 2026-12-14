@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'tuition' => [
+        'bank' => env('TUITION_BANK_NAME'),
+        'account' => env('TUITION_BANK_ACCOUNT'),
+        'beneficiary' => env('TUITION_BANK_BENEFICIARY'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
