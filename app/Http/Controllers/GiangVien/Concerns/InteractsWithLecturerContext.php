@@ -12,26 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 trait InteractsWithLecturerContext
 {
-    /**
-     * Lấy hồ sơ giảng viên đang đăng nhập (hoặc giảng viên đầu tiên trong DB nếu truy cập trực tiếp)
-     */
     protected function resolveLecturer(): Lecturer
     {
-        $user = Auth::user();
-        if ($user && $user->lecturer) {
-            return $user->lecturer->loadMissing('user');
-        }
-
-        if (session()->has('user_code')) {
-            $byUser = Lecturer::with('user')
-                ->whereHas('user', fn ($q) => $q->where('username', session('user_code')))
-                ->first();
-            if ($byUser) {
-                return $byUser;
-            }
-        }
-
-        return Lecturer::with('user')->orderBy('id')->firstOrFail();
+        return Auth::user()->lecturer->loadMissing('user');
     }
 
     /**
@@ -48,12 +31,12 @@ trait InteractsWithLecturerContext
 
         $selectedId = session('gv_semester_id');
         $activeSemester = $selectedId ? $semesters->firstWhere('id', (int) $selectedId) : null;
-        if (!$activeSemester) {
+        if (! $activeSemester) {
             $activeSemester = $semesters->firstWhere('is_active', true) ?? $semesters->first();
         }
 
         $semesterBadge = $activeSemester
-            ? $activeSemester->semester_name . ' · ' . $activeSemester->academic_year
+            ? $activeSemester->semester_name.' · '.$activeSemester->academic_year
             : 'Chưa có học kỳ';
 
         return [$semesters, $activeSemester, $semesterBadge];
@@ -68,7 +51,7 @@ trait InteractsWithLecturerContext
         $userCode = $lecturer->lecturer_code;
         $words = preg_split('/\s+/u', trim($userName)) ?: [];
         $userInitials = count($words) >= 2
-            ? mb_strtoupper(mb_substr($words[count($words) - 2], 0, 1) . mb_substr($words[count($words) - 1], 0, 1))
+            ? mb_strtoupper(mb_substr($words[count($words) - 2], 0, 1).mb_substr($words[count($words) - 1], 0, 1))
             : mb_strtoupper(mb_substr($userName, 0, 2));
 
         [$semesters, $activeSemester, $semesterBadge] = $this->resolveSemesterContext($request);
@@ -93,7 +76,7 @@ trait InteractsWithLecturerContext
     {
         $sectionIds = CourseSection::where('lecturer_id', $lecturer->id)->pluck('id');
 
-        return Notification::whereIn('status', ['Đã thông báo', 'Đã đăng'])
+        return Notification::published()
             ->where(function ($q) use ($lecturer, $sectionIds) {
                 $q->whereIn('scope', ['Giảng viên', 'Tất cả', 'Toàn trường', 'Sinh viên & giảng viên'])
                     ->orWhere('scope', $lecturer->department);
@@ -113,7 +96,7 @@ trait InteractsWithLecturerContext
     protected function countUnreadNotifications(Lecturer $lecturer): int
     {
         $noticeIds = $this->lecturerNotificationsQuery($lecturer)->pluck('id');
-        if ($noticeIds->isEmpty() || !$lecturer->user_id) {
+        if ($noticeIds->isEmpty() || ! $lecturer->user_id) {
             return 0;
         }
 

@@ -12,7 +12,7 @@
 </head>
 <body>
 @php
-    $adminName = request()->user()?->name ?? session('user_name', 'Trần Thu Hà');
+    $adminName = request()->user()->name;
     $adminInitials = collect(preg_split('/\s+/', trim($adminName)))->take(-2)
         ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
     $navigation = [
@@ -46,12 +46,6 @@
                     @endforelse
                 </select>
             </form>
-        @else
-            <select class="term-select" aria-label="Học kỳ đang xem" data-term>
-                <option>Học kỳ 1 · 2026–2027</option>
-                <option>Học kỳ 2 · 2026–2027</option>
-                <option>Học kỳ 1 · 2025–2026</option>
-            </select>
         @endif
         <button class="icon-button" type="button" aria-label="Trợ giúp" data-open="help">?</button>
         <button class="profile" type="button" data-open="profile">
@@ -98,7 +92,10 @@
     <h2 id="profile-title">Tài khoản quản trị</h2>
     <p>{{ $adminName }} · Phòng Đào tạo</p>
     <p>Vai trò: Quản trị viên</p>
-    <form method="dialog" class="dialog-footer"><button class="primary-button">Đóng</button></form>
+    <form method="dialog" class="dialog-footer">
+        <a href="{{ route('admin.hoso') }}" class="primary-button">Hồ sơ và đổi mật khẩu</a>
+        <button class="secondary-button">Đóng</button>
+    </form>
 </dialog>
 <dialog id="leave" class="preview-dialog" aria-labelledby="leave-title">
     <h2 id="leave-title">Đăng xuất khỏi tài khoản?</h2>

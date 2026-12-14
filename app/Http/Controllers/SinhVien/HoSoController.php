@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SinhVien;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,7 @@ class HoSoController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
-            'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+() .-]+$/'],
+            'phone' => User::phoneRules(),
             'address' => ['nullable', 'string', 'max:255'],
         ], [
             'email.required' => 'Vui lòng nhập email.',

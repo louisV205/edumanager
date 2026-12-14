@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 class SaveUserRequest extends FormRequest
 {
@@ -21,25 +21,13 @@ class SaveUserRequest extends FormRequest
         $userId = $this->route('user')?->id;
 
         return [
-            'username' => ['required', 'alpha_dash:ascii', 'max:100', Rule::unique('users')->ignore($userId)],
+            'username' => ['required', 'regex:/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/D', 'max:100', Rule::unique('users')->ignore($userId)],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($userId)],
             'role' => ['required', Rule::in(['admin', 'giang_vien', 'sinh_vien']), Rule::exists('roles', 'name')],
             'is_active' => ['required', 'boolean'],
             'unit' => ['nullable', 'string', 'max:255'],
-            'password' => self::passwordRules($userId === null),
-        ];
-    }
-
-    public static function passwordRules(bool $required = true): array
-    {
-        return [
-            $required ? 'required' : 'nullable', 'string', 'max:72', Password::min(8)->letters()->numbers(),
-            function (string $attribute, mixed $value, \Closure $fail): void {
-                if (is_string($value) && strlen($value) > 72) {
-                    $fail('Mật khẩu vượt quá 72 byte. Hãy dùng mật khẩu ngắn hơn.');
-                }
-            },
+            'password' => User::passwordRules($userId === null),
         ];
     }
 
@@ -49,7 +37,7 @@ class SaveUserRequest extends FormRequest
             '*.required' => 'Vui lòng nhập :attribute.',
             '*.max' => ':attribute vượt quá độ dài cho phép.',
             '*.string' => ':attribute phải là văn bản.',
-            'username.alpha_dash' => 'Tên đăng nhập chỉ dùng chữ cái không dấu, số, dấu gạch ngang hoặc gạch dưới.',
+            'username.regex' => 'Tên đăng nhập chỉ dùng chữ cái không dấu, số, dấu chấm, dấu gạch ngang hoặc gạch dưới.',
             'username.unique' => 'Tên đăng nhập đã được sử dụng.',
             'email.unique' => 'Email đã được sử dụng.',
             'email.email' => 'Email không hợp lệ.',

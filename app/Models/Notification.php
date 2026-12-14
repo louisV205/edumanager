@@ -24,8 +24,8 @@ class Notification extends Model
 
     public function scopePublished(Builder $query): Builder
     {
-        return $query->where('notifications.status', 'Đã đăng')
-            ->where(fn (Builder $notice) => $notice->whereNull('notifications.published_at')
+        return $query->whereIn('notifications.status', ['Đã đăng', 'Đã thông báo', 'Đã lên lịch'])
+            ->where(fn (Builder $notice) => $notice->where(fn ($q) => $q->whereNull('notifications.published_at')->where('notifications.status', '!=', 'Đã lên lịch'))
                 ->orWhere('notifications.published_at', '<=', now()));
     }
 
@@ -42,7 +42,7 @@ class Notification extends Model
     public function recipients()
     {
         return $this->belongsToMany(User::class, 'notification_recipients')
-                    ->withPivot('is_read', 'read_at')
-                    ->withTimestamps();
+            ->withPivot('is_read', 'read_at')
+            ->withTimestamps();
     }
 }

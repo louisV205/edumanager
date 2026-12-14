@@ -116,7 +116,7 @@
           </select>
         </form>
 
-        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo">♧<span class="notification-dot"></span></a>
+        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo">♧@if (auth()->user()->hasUnreadNotifications())<span class="notification-dot"></span>@endif</a>
         <a href="{{ route('sinhvien.hoso') }}" class="profile"><div class="avatar">{{ mb_substr($student->fullname, 0, 1) }}</div><div class="profile-name">{{ $student->fullname }}<span class="profile-id">Sinh viên · {{ $student->student_code }}</span></div></a>
         <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
           @csrf
@@ -192,7 +192,7 @@
                     <td class="col-total"><span class="score">{{ $formatScore($grade->final_score) }}</span></td>
                     <td class="col-scale"><span class="score">{{ $formatScore($grade->gpa_score) }}</span></td>
                     <td class="col-letter"><span class="grade-letter">{{ $grade->letter_grade ?? '—' }}</span></td>
-                    <td><span @class(['result-pass', 'result-fail' => $grade->final_score < 4])>{{ $grade->final_score >= 4 ? 'Đạt' : 'Không đạt' }}</span></td>
+                    <td><span @class(['result-pass', 'result-fail' => !$grade->passed()])>{{ $grade->passed() ? 'Đạt' : 'Không đạt' }}</span></td>
                   @else
                     <td class="col-score"><span class="score-muted">—</span></td>
                     <td class="col-score"><span class="score-muted">—</span></td>

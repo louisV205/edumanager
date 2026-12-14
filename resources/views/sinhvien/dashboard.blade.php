@@ -273,7 +273,7 @@
                     <span class="announcement-mark"></span>
                     <div class="announcement-content">
                       <a class="announcement-title" href="{{ route('sinhvien.thongbao', ['id' => $notice->id]) }}">{{ $notice->title }}</a>
-                      <div class="announcement-meta">{{ $notice->author?->name ?? 'Nhà trường' }} · {{ $notice->published_at?->format('d/m/Y H:i') }}</div>
+                      <div class="announcement-meta">{{ $notice->author?->name ?? 'Nhà trường' }} · {{ $notice->published_at?->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</div>
                     </div>
                   </div>
                 @empty

@@ -9,15 +9,6 @@ document.addEventListener('click', (event) => {
     }
 });
 
-const termSelectors = document.querySelectorAll('[data-term]');
-for (const selector of termSelectors) {
-    selector.addEventListener('change', () => {
-        for (const other of termSelectors) other.value = selector.value;
-        const title = document.querySelector('[data-term-title]');
-        if (title) title.textContent = selector.value;
-    });
-}
-
 const preview = window.eduAdminPreview;
 if (preview) {
     const { screen, catalog, usersApi, profilesApi, coursesApi, periodsApi, periodDefaults } = preview;
@@ -209,6 +200,7 @@ if (preview) {
             } else if (coursesApi) {
                 rows = rows.map((course) => ({
                     id: course.id, code: course.course_code, name: course.course_name,
+                    department: course.department, prerequisites: course.prerequisites,
                     credits: course.credits, unit: course.course_type, status: course.status,
                 }));
             } else if (periodsApi) {
@@ -408,9 +400,8 @@ if (preview) {
         if (profilesApi) configureProfileForm(row, role);
         if (periodsApi) {
             const semester = editor.elements.namedItem('term');
-            const current = [...semester.options].find((option) => option.text === termSelectors[0].value);
             semester.value = row?.semesterId ?? find('[data-filter="term"]').value;
-            if (!row && !semester.value && current) semester.value = current.value;
+            if (!row && !semester.value) semester.selectedIndex = 0;
             if (!row) {
                 editor.elements.namedItem('minCredits').value = periodDefaults.minCredits;
                 editor.elements.namedItem('maxCredits').value = periodDefaults.maxCredits;
@@ -428,6 +419,10 @@ if (preview) {
         details.replaceChildren();
         for (const [key, label] of Object.entries(catalog.columns)) {
             details.append(node('dt', label), node('dd', cellValue(row, key)));
+        }
+        if (screen === 'mon-hoc') {
+            details.append(node('dt', 'Khoa phụ trách'), node('dd', row.department || '—'),
+                node('dt', 'Môn tiên quyết'), node('dd', row.prerequisites || 'Không có'));
         }
         if (periodsApi) {
             details.append(node('dt', 'Học kỳ'), node('dd', row.term),
@@ -507,6 +502,7 @@ if (preview) {
                 } else if (coursesApi) {
                     payload = {
                         course_code: form.get('code'), course_name: form.get('name'), credits: form.get('credits'),
+                        department: form.get('department'), prerequisites: form.get('prerequisites'),
                         course_type: form.get('unit'), status: form.get('status'),
                     };
                 } else if (periodsApi) {

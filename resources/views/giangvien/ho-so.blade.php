@@ -238,7 +238,7 @@
   @include('components.change-password-modal')
 
   <!-- Modal Chỉnh sửa thông tin liên hệ -->
-  <div id="contactModal" class="modal-overlay" style="display: none;">
+  <div id="contactModal" class="modal-overlay" style="display: {{ $errors->hasAny(['phone','email','office']) ? 'flex' : 'none' }};">
     <div class="modal-card">
       <div class="modal-header">
         <div class="modal-title">Chỉnh sửa thông tin liên hệ</div>
@@ -249,17 +249,20 @@
         <div class="modal-body">
           <div class="modal-form-group">
             <label class="modal-label" for="input_email">Email công tác</label>
-            <input type="email" id="input_email" name="email" class="modal-input" value="{{ $profile['email'] }}" required>
+            <input type="email" id="input_email" name="email" class="modal-input" value="{{ old('email', $profile['email']) }}" required>
+            @error('email') <p role="alert">{{ $message }}</p> @enderror
           </div>
 
           <div class="modal-form-group">
             <label class="modal-label" for="input_phone">Số điện thoại</label>
-            <input type="text" id="input_phone" name="phone" class="modal-input" value="{{ $profile['phone'] }}" required>
+            <input type="text" id="input_phone" name="phone" class="modal-input" value="{{ old('phone', $profile['phone']) }}" required>
+            @error('phone') <p role="alert">{{ $message }}</p> @enderror
           </div>
 
           <div class="modal-form-group">
             <label class="modal-label" for="input_office">Phòng làm việc</label>
-            <input type="text" id="input_office" name="office" class="modal-input" value="{{ $profile['office'] }}" required>
+            <input type="text" id="input_office" name="office" class="modal-input" value="{{ old('office', $profile['office']) }}" required>
+            @error('office') <p role="alert">{{ $message }}</p> @enderror
           </div>
         </div>
         <div class="modal-footer">

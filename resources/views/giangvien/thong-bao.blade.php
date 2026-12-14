@@ -21,6 +21,8 @@
       @endif
       <form method="POST" action="{{ route('giangvien.thongbao.readall') }}" style="display: inline;">
         @csrf
+        <input type="hidden" name="tab" value="{{ $currentTab }}">
+        <input type="hidden" name="keyword" value="{{ $keyword }}">
         <button type="submit" class="btn-mark-all" title="Đánh dấu tất cả thông báo là đã đọc">
           Đánh dấu tất cả đã đọc
         </button>
@@ -55,10 +57,7 @@
              class="notice-tab-btn {{ $currentTab === 'read' ? 'active' : '' }}">
             Đã đọc
           </a>
-          <a href="{{ route('giangvien.thongbao', ['tab' => 'archived', 'keyword' => $keyword]) }}" 
-             class="notice-tab-btn {{ $currentTab === 'archived' ? 'active' : '' }}">
-            Lưu trữ
-          </a>
+
         </div>
 
         <!-- Search input -->
@@ -129,6 +128,8 @@
           @if($selectedNotice['is_unread'])
             <form method="POST" action="{{ route('giangvien.thongbao.read', $selectedNotice['id']) }}" style="display: inline;">
               @csrf
+              <input type="hidden" name="tab" value="{{ $currentTab }}">
+              <input type="hidden" name="keyword" value="{{ $keyword }}">
               <button type="submit" class="btn-notice-primary">Đánh dấu đã đọc</button>
             </form>
           @else
@@ -143,7 +144,7 @@
         </div>
 
         <div class="notice-detail-footer">
-          Thông báo đã đọc vẫn được giữ lại. Dùng tab Lưu trữ để dọn danh sách khi cần.
+          Thông báo đã đọc vẫn được giữ lại.
         </div>
       </div>
       @else

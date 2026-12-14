@@ -30,10 +30,10 @@ class LopHocPhanController extends Controller
         }
 
         // Thống kê tổng quan học kỳ của giảng viên
-        $allSemesterSections = (clone $baseQuery)->get();
+        $allSemesterSections = (clone $baseQuery)->pluck('grade_status');
         $tongSoLop = $allSemesterSections->count();
         $lopCanCapNhatDiem = $allSemesterSections
-            ->whereIn('grade_status', ['Chưa nhập', 'Đang nhập'])
+            ->intersect(['Chưa nhập', 'Đang nhập'])
             ->count();
 
         // Lọc tìm kiếm theo từ khóa (mã lớp hoặc tên môn)
@@ -54,7 +54,7 @@ class LopHocPhanController extends Controller
             $baseQuery->where('grade_status', $statusFilter);
         }
 
-        $sections = $baseQuery->orderBy('section_code')->get();
+        $sections = $baseQuery->orderBy('section_code')->paginate(10)->withQueryString();
         $sectionIds = $sections->pluck('id');
 
         $enrollmentCounts = Enrollment::whereIn('section_id', $sectionIds)
@@ -63,25 +63,17 @@ class LopHocPhanController extends Controller
             ->groupBy('section_id')
             ->pluck('total', 'section_id');
 
-        $enteredCounts = Grade::whereIn('section_id', $sectionIds)
-            ->where(function ($q) {
-                $q->whereNotNull('attendance_score')
-                    ->orWhereNotNull('midterm_score')
-                    ->orWhereNotNull('final_exam_score');
-            })
-            ->selectRaw('section_id, COUNT(*) as total')
-            ->groupBy('section_id')
-            ->pluck('total', 'section_id');
+        $enteredCounts = Grade::completedCounts($sectionIds);
 
         $danhSachLop = [];
         foreach ($sections as $sec) {
             $sch = $sec->schedules->first();
             $scheduleDay = $sch
-                ? ($sch->day_of_week_text . ' · ' . $sch->start_time . '–' . $sch->end_time)
+                ? ($sch->day_of_week_text.' · '.$sch->start_time.'–'.$sch->end_time)
                 : 'Chưa xếp lịch';
             $room = $sch ? $sch->room : 'Chưa có phòng';
 
-            $totalStudents = (int) ($enrollmentCounts[$sec->id] ?? $sec->current_enrollment ?? 0);
+            $totalStudents = (int) ($enrollmentCounts[$sec->id] ?? 0);
             $enteredCount = (int) ($enteredCounts[$sec->id] ?? 0);
             $percent = $totalStudents > 0 ? min(100, (int) round(($enteredCount / $totalStudents) * 100)) : 0;
 
@@ -99,9 +91,9 @@ class LopHocPhanController extends Controller
                 'id' => $sec->id,
                 'class_code' => $sec->section_code,
                 'course_name' => $sec->course->course_name ?? 'Học phần',
-                'teacher' => 'Giảng viên: ' . $lecturer->fullname,
-                'term' => $sec->semester->semester_name ?? ($activeSemester->semester_name ?? 'Học kỳ 1'),
-                'year' => $sec->semester->academic_year ?? ($activeSemester->academic_year ?? '2026–2027'),
+                'teacher' => 'Giảng viên: '.$lecturer->fullname,
+                'term' => $sec->semester->semester_name ?? ($activeSemester->semester_name ?? 'Chưa có học kỳ'),
+                'year' => $sec->semester->academic_year ?? ($activeSemester->academic_year ?? '—'),
                 'schedule_day' => $scheduleDay,
                 'room' => $room,
                 'current_enrollment' => $totalStudents,
@@ -114,10 +106,11 @@ class LopHocPhanController extends Controller
         }
 
         return view('giangvien.lop-hoc-phan', array_merge($header, [
-            'semesterName' => $activeSemester->semester_name ?? 'Học kỳ 1',
-            'academicYear' => $activeSemester->academic_year ?? '2026–2027',
+            'semesterName' => $activeSemester->semester_name ?? 'Chưa có học kỳ',
+            'academicYear' => $activeSemester->academic_year ?? '—',
             'tongSoLop' => $tongSoLop,
             'lopCanCapNhatDiem' => $lopCanCapNhatDiem,
+            'sections' => $sections,
             'danhSachLop' => $danhSachLop,
         ]));
     }

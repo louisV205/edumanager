@@ -406,6 +406,7 @@
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="assignSecLecturer">Giảng viên</label>
           <select id="assignSecLecturer" name="lecturer_id" class="admin-modal-input" onchange="checkScheduleConflict()" required>
+            <option value="">Chọn giảng viên</option>
             @foreach($lecturers as $lec)
               <option value="{{ $lec->id }}">{{ $lec->lecturer_code }} · {{ $lec->fullname }}</option>
             @endforeach
@@ -431,7 +432,7 @@
         </div>
 
         <div id="conflictCheckBox" class="conflict-status-ok">
-          ✓ Không trùng lịch giảng viên hoặc phòng học.
+          Lịch giảng viên, phòng và sinh viên sẽ được kiểm tra khi lưu.
         </div>
 
         <div class="admin-modal-actions">
@@ -547,9 +548,7 @@
     activeSection = sec;
     document.getElementById('assignSectionForm').action = '/admin/lop-hoc-phan/' + sec.id + '/phan-cong';
     document.getElementById('assignSecSubtitle').textContent = sec.section_code + ' · Chọn phương án không trùng lịch';
-    if (sec.lecturer_id) {
-      document.getElementById('assignSecLecturer').value = String(sec.lecturer_id);
-    }
+    document.getElementById('assignSecLecturer').value = sec.lecturer_id ? String(sec.lecturer_id) : '';
     ensureOption(document.getElementById('assignSecSchedule'), sec.schedule_text);
     ensureOption(document.getElementById('assignSecRoom'), sec.room);
     checkScheduleConflict();
@@ -575,7 +574,7 @@
       box.textContent = '⚠ Cảnh báo: Trùng lịch giảng viên hoặc phòng học với lớp ' + conflict.section_code + '.';
     } else {
       box.className = 'conflict-status-ok';
-      box.textContent = '✓ Không trùng lịch giảng viên hoặc phòng học.';
+      box.textContent = 'Lịch giảng viên, phòng và sinh viên sẽ được kiểm tra khi lưu.';
     }
   }
 

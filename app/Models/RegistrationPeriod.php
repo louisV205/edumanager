@@ -11,7 +11,9 @@ class RegistrationPeriod extends Model
     public const OPEN = 'Đang mở';
 
     public const STATUSES = ['Chưa mở', self::OPEN, 'Đã đóng'];
+
     public const DEFAULT_MIN_CREDITS = 12;
+
     public const DEFAULT_MAX_CREDITS = 30;
 
     protected $fillable = [
@@ -46,13 +48,14 @@ class RegistrationPeriod extends Model
 
     public function scopeCurrentlyOpen(Builder $query, ?bool $gateOpen = null): Builder
     {
-        if (!($gateOpen ?? self::gateIsOpen())) {
+        if (! ($gateOpen ?? self::gateIsOpen())) {
             return $query->whereRaw('1 = 0');
         }
 
         $now = now('Asia/Ho_Chi_Minh')->format('Y-m-d H:i:s');
 
-        return $query->whereIn('status', [self::OPEN, 'ĐANG MỞ'])
+        return $query->whereHas('semester', fn ($semester) => $semester->where('status', '!=', 'Đã kết thúc'))
+            ->whereIn('status', [self::OPEN, 'ĐANG MỞ'])
             ->where('start_date', '<=', $now)->where('end_date', '>', $now);
     }
 
@@ -68,10 +71,11 @@ class RegistrationPeriod extends Model
 
         return match (true) {
             $this->status === 'Đã đóng' => 'Đã đóng',
+            $this->semester?->status === 'Đã kết thúc' => 'Học kỳ đã kết thúc',
             $now >= $this->end_date->format('Y-m-d H:i:s') => 'Hết hạn',
-            !in_array($this->status, [self::OPEN, 'ĐANG MỞ'], true),
+            ! in_array($this->status, [self::OPEN, 'ĐANG MỞ'], true),
             $now < $this->start_date->format('Y-m-d H:i:s') => 'Chưa mở',
-            !($gateOpen ?? self::gateIsOpen()) => 'Cổng đang đóng',
+            ! ($gateOpen ?? self::gateIsOpen()) => 'Cổng đang đóng',
             default => 'Đang nhận đăng ký',
         };
     }

@@ -9,7 +9,7 @@
 
 @section('content')
   <div class="breadcrumb">
-    <span>Phòng Đào tạo</span> &nbsp;/&nbsp; <b>Hồ sơ</b>
+    <span>{{ auth()->user()->unit ?: 'Phòng Đào tạo' }}</span> &nbsp;/&nbsp; <b>Hồ sơ</b>
   </div>
 
   <div class="page-header" style="margin-top: 14px;">
@@ -26,11 +26,11 @@
 
   <div class="profile-banner">
     <div class="profile-banner-left">
-      <div class="profile-avatar-large">{{ $userInitials ?? 'TH' }}</div>
+      <div class="profile-avatar-large">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</div>
       <div>
-        <div class="profile-banner-title">{{ $userName ?? 'Trần Thu Hà' }}</div>
+        <div class="profile-banner-title">{{ auth()->user()->name }}</div>
         <div class="profile-banner-meta">
-          <span>Mã tài khoản: <strong>{{ session('user_code', 'ADM0001') }}</strong></span>
+          <span>Mã tài khoản: <strong>{{ auth()->user()->username }}</strong></span>
           <span class="bullet">•</span>
           <span>Phòng Đào tạo</span>
           <span class="bullet">•</span>
@@ -54,11 +54,11 @@
       <div class="profile-fields-2col">
         <div class="profile-field-item">
           <span class="profile-field-label">Họ và tên</span>
-          <span class="profile-field-value">{{ $userName ?? 'Trần Thu Hà' }}</span>
+          <span class="profile-field-value">{{ auth()->user()->name }}</span>
         </div>
         <div class="profile-field-item">
           <span class="profile-field-label">Tên đăng nhập</span>
-          <span class="profile-field-value">{{ session('user_code', 'ADM0001') }}</span>
+          <span class="profile-field-value">{{ auth()->user()->username }}</span>
         </div>
       </div>
       <div class="profile-divider"></div>
@@ -86,7 +86,7 @@
           <div class="profile-contact-icon icon-mail">✉</div>
           <div>
             <div class="profile-field-label">Email công tác</div>
-            <div class="profile-field-value">daotao@edumanager.vn</div>
+            <div class="profile-field-value">{{ auth()->user()->email }}</div>
           </div>
         </div>
         <div class="profile-divider" style="margin: 4px 0;"></div>
@@ -94,7 +94,7 @@
           <div class="profile-contact-icon icon-office">🏢</div>
           <div>
             <div class="profile-field-label">Phòng làm việc</div>
-            <div class="profile-field-value">Phòng Đào tạo · Tòa nhà A1</div>
+            <div class="profile-field-value">{{ auth()->user()->address ?: 'Chưa cập nhật' }}</div>
           </div>
         </div>
       </div>

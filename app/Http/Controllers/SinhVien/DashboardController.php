@@ -16,13 +16,13 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $student = $user->student;
-        $semester = Semester::where('is_active', true)->orderByDesc('start_date')->first();
+        $semester = Semester::orderByDesc('is_active')->orderByDesc('start_date')->orderByDesc('id')->first();
         $sections = $student->sections()->wherePivot('status', Enrollment::REGISTERED)
             ->where('course_sections.semester_id', $semester?->id)->with(['course', 'lecturer', 'schedules'])->get();
         $creditTotal = $sections->sum('course.credits');
         $period = RegistrationPeriod::where('semester_id', $semester?->id)->currentlyOpen()->orderBy('end_date')->first();
         $inbox = $user->notifications()->published();
-        $hasUnread = (clone $inbox)->wherePivot('is_read', false)->exists();
+        $hasUnread = $user->hasUnreadNotifications();
         $notices = $inbox->with('author')->orderByDesc('published_at')->orderByDesc('notifications.id')->limit(3)->get();
 
         $now = CarbonImmutable::now('Asia/Ho_Chi_Minh');

@@ -64,6 +64,8 @@ return [
         'fields' => [
             'code' => ['Mã môn học'], 'name' => ['Tên môn học'], 'credits' => ['Số tín chỉ', 'number'],
             'status' => ['Trạng thái', $courseStates], 'unit' => ['Nhóm học phần', 'text', false],
+            'department' => ['Khoa phụ trách', 'text', false],
+            'prerequisites' => ['Mã môn tiên quyết (cách nhau bằng dấu phẩy)', 'text', false],
         ],
         'filters' => ['status' => $courseStates],
         'rows' => [],

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -29,7 +30,7 @@ class SaveProfileRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'status' => ['required', Rule::in($student ? self::STUDENT_STATUSES : self::LECTURER_STATUSES)],
             'email' => ['required', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\s().-]+$/'],
+            'phone' => User::phoneRules(),
             ...($student ? [
                 'class_name' => ['required', 'string', 'max:255'],
                 'major' => ['required', 'string', 'max:255'],

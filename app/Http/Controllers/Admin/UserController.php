@@ -15,7 +15,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -32,12 +31,12 @@ class UserController extends Controller
 
         $query = User::with(['student', 'lecturer'])->orderByDesc('id');
 
-        if (!empty($filters['q'])) {
+        if (! empty($filters['q'])) {
             $keyword = '%'.$filters['q'].'%';
             $query->where(fn ($search) => $search->whereLike('username', $keyword)
                 ->orWhereLike('name', $keyword)->orWhereLike('email', $keyword));
         }
-        if (!empty($filters['role'])) {
+        if (! empty($filters['role'])) {
             $query->where('role', $filters['role']);
         }
         if (isset($filters['is_active'])) {
@@ -76,17 +75,17 @@ class UserController extends Controller
             $roleChanged = $target->role !== $values['role'];
             $willBeActive = (bool) $values['is_active'];
 
-            if ($target->is($request->user()) && ($roleChanged || !$willBeActive)) {
+            if ($target->is($request->user()) && ($roleChanged || ! $willBeActive)) {
                 throw ValidationException::withMessages(['role' => 'Bạn không thể tự khóa hoặc đổi vai trò tài khoản đang đăng nhập.']);
             }
             if ($roleChanged && $this->hasProfile($target)) {
                 throw ValidationException::withMessages(['role' => 'Tài khoản đã gắn với hồ sơ sinh viên hoặc giảng viên.']);
             }
 
-            $revokeSessions = $roleChanged || !$willBeActive || !empty($values['password']);
+            $revokeSessions = $roleChanged || ! $willBeActive || ! empty($values['password']);
             $this->save($target, $values);
             if ($revokeSessions) {
-                $this->revokeSessions($target, $request);
+                $target->revokeSessions($request->session()->getId());
             }
 
             return $target;
@@ -103,12 +102,12 @@ class UserController extends Controller
         ]);
         $active = (bool) $values['is_active'];
         $user = $this->write($request, $user, function (User $target) use ($request, $active) {
-            if (!$active && $target->is($request->user())) {
+            if (! $active && $target->is($request->user())) {
                 throw ValidationException::withMessages(['is_active' => 'Bạn không thể tự khóa tài khoản đang đăng nhập.']);
             }
             $target->update(['is_active' => $active]);
-            if (!$active) {
-                $this->revokeSessions($target, $request);
+            if (! $active) {
+                $target->revokeSessions($request->session()->getId());
             }
 
             return $target;
@@ -123,7 +122,7 @@ class UserController extends Controller
     public function password(Request $request, User $user): JsonResponse
     {
         $values = $request->validate([
-            'password' => SaveUserRequest::passwordRules(),
+            'password' => User::passwordRules(),
         ], [
             'password.required' => 'Vui lòng nhập mật khẩu mới.',
             'password.max' => 'Mật khẩu tối đa 72 ký tự.',
@@ -133,8 +132,7 @@ class UserController extends Controller
         ]);
 
         $this->write($request, $user, function (User $target) use ($request, $values) {
-            $target->update(['password' => Hash::make($values['password'])]);
-            $this->revokeSessions($target, $request);
+            $target->replacePassword($values['password'], $request->session()->getId());
         });
 
         return response()->json(['message' => 'Đã đặt lại mật khẩu.']);
@@ -151,7 +149,7 @@ class UserController extends Controller
                 throw ValidationException::withMessages(['user' => 'Tài khoản có hồ sơ hoặc dữ liệu liên quan. Hãy khóa tài khoản để giữ dữ liệu.']);
             }
 
-            $this->revokeSessions($target, $request);
+            $target->revokeSessions($request->session()->getId());
             $target->delete();
         });
 
@@ -163,14 +161,17 @@ class UserController extends Controller
         $values['role_id'] = Role::where('name', $values['role'])->firstOrFail()->id;
         if (empty($values['password'])) {
             unset($values['password']);
-        } else {
-            $values['password'] = Hash::make($values['password']);
         }
         $user->fill($values);
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
         }
+        $nameChanged = $user->isDirty('name');
         $user->save();
+        if ($nameChanged && ! $user->isAdmin()) {
+            $profile = $user->isStudent() ? $user->student() : $user->lecturer();
+            $profile->update(['fullname' => $user->name]);
+        }
 
         return $user;
     }
@@ -218,19 +219,6 @@ class UserController extends Controller
     private function hasProfile(User $user): bool
     {
         return $user->student()->exists() || $user->lecturer()->exists();
-    }
-
-    private function revokeSessions(User $user, Request $request): void
-    {
-        $user->setRememberToken(null);
-        $user->save();
-
-        if (config('session.driver') === 'database') {
-            DB::connection(config('session.connection'))->table(config('session.table'))
-                ->where('user_id', $user->id)
-                ->where('id', '!=', $request->session()->getId())
-                ->delete();
-        }
     }
 
     private function data(User $user, User $actor): array

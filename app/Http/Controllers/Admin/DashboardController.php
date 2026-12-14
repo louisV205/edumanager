@@ -9,6 +9,7 @@ use App\Models\RegistrationPeriod;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -34,15 +35,17 @@ class DashboardController extends Controller
             'semester_id.exists' => 'Học kỳ đã chọn không tồn tại.',
         ]);
 
+        /** @var Collection<int, Semester> $semesters */
         $semesters = Semester::orderByDesc('start_date')->orderByDesc('id')->get();
         $selected = isset($input['semester_id'])
             ? $semesters->firstWhere('id', (int) $input['semester_id'])
             : ($semesters->firstWhere('is_active', true) ?? $semesters->first());
         $periods = RegistrationPeriod::where('semester_id', $selected?->id);
         $gateOpen = RegistrationPeriod::gateIsOpen();
-        $receiving = $gateOpen && $periods->get()->contains(
-            fn (RegistrationPeriod $period) => $period->isOpen(true),
-        );
+        $receiving = (clone $periods)->currentlyOpen($gateOpen)->exists();
+
+        /** @var Collection<int, AdminActivity> $activities */
+        $activities = AdminActivity::orderByDesc('id')->limit(20)->get();
 
         return [
             'semester' => $selected ? [
@@ -64,7 +67,7 @@ class DashboardController extends Controller
                 'dot-dang-ky' => $periods->count(),
             ],
             'registration' => ['gate_open' => $gateOpen, 'accepting' => $receiving],
-            'activity' => AdminActivity::orderByDesc('id')->limit(20)->get()
+            'activity' => $activities
                 ->map(fn (AdminActivity $entry) => [
                     'id' => $entry->id,
                     'event' => $entry->event,

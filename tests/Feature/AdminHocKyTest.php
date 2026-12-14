@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Course;
 use App\Models\CourseSection;
 use App\Models\Semester;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,11 +14,13 @@ class AdminHocKyTest extends TestCase
     use RefreshDatabase;
 
     protected Semester $activeSemester;
+
     protected Semester $upcomingSemester;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'username' => 'admin', 'is_active' => true]));
 
         $this->activeSemester = Semester::create([
             'semester_code' => 'HK1-2026-2027',
@@ -55,7 +58,7 @@ class AdminHocKyTest extends TestCase
         $search->assertSee('HK2-2026-2027');
         $search->assertDontSee('HK1-2026-2027');
 
-        $filter = $this->get('/admin/hoc-ky?status=' . urlencode('Sắp diễn ra'));
+        $filter = $this->get('/admin/hoc-ky?status='.urlencode('Sắp diễn ra'));
         $filter->assertStatus(200);
         $filter->assertSee('HK2-2026-2027');
         $filter->assertDontSee('HK1-2026-2027');
@@ -73,7 +76,7 @@ class AdminHocKyTest extends TestCase
         $create->assertRedirect(route('admin.hocky'));
         $this->assertDatabaseHas('semesters', ['semester_code' => 'HK1-2027-2028']);
 
-        $update = $this->put('/admin/hoc-ky/' . $this->upcomingSemester->id, [
+        $update = $this->put('/admin/hoc-ky/'.$this->upcomingSemester->id, [
             'semester_code' => 'HK2-2026-2027',
             'semester_full_name' => 'Học kỳ 2 · Năm học 2026–2027',
             'start_date' => '2027-02-01',
@@ -96,12 +99,12 @@ class AdminHocKyTest extends TestCase
             'status' => 'Đang mở',
         ]);
 
-        $blockedDelete = $this->delete('/admin/hoc-ky/' . $this->activeSemester->id);
+        $blockedDelete = $this->delete('/admin/hoc-ky/'.$this->activeSemester->id);
         $blockedDelete->assertSessionHasErrors('delete');
         $this->assertDatabaseHas('semesters', ['id' => $this->activeSemester->id]);
 
         // Học kỳ chưa có lớp -> xóa được
-        $delete = $this->delete('/admin/hoc-ky/' . $this->upcomingSemester->id);
+        $delete = $this->delete('/admin/hoc-ky/'.$this->upcomingSemester->id);
         $delete->assertRedirect(route('admin.hocky'));
         $this->assertDatabaseMissing('semesters', ['id' => $this->upcomingSemester->id]);
     }

@@ -13,6 +13,9 @@ class AdminActivity extends Model
     public static function record(User $admin, string $event, ?Model $target = null): void
     {
         $subject = match (true) {
+            $target instanceof Semester => $target->semester_code,
+            $target instanceof CourseSection => $target->section_code,
+            $target instanceof Notification => $target->title,
             $target instanceof User => $target->username.' · '.$target->name,
             $target instanceof Student => $target->student_code.' · '.$target->fullname,
             $target instanceof Lecturer => $target->lecturer_code.' · '.$target->fullname,
@@ -33,6 +36,9 @@ class AdminActivity extends Model
     public function category(): string
     {
         return match (explode('.', $this->event)[1] ?? '') {
+            'hocky' => 'Học kỳ',
+            'lophocphan' => 'Lớp học phần',
+            'thongbao' => 'Thông báo',
             'users' => 'Quản lý người dùng',
             'profiles' => 'Quản lý hồ sơ',
             'courses' => 'Danh mục môn học',
@@ -44,6 +50,18 @@ class AdminActivity extends Model
     public function label(): string
     {
         return match ($this->event) {
+            'admin.hocky.store' => 'Thêm học kỳ',
+            'admin.hocky.update' => 'Cập nhật học kỳ',
+            'admin.hocky.destroy' => 'Xóa học kỳ',
+            'admin.lophocphan.store' => 'Tạo lớp học phần',
+            'admin.lophocphan.update' => 'Cập nhật lớp học phần',
+            'admin.lophocphan.assign' => 'Phân công giảng viên',
+            'admin.lophocphan.destroy' => 'Xóa lớp học phần',
+            'admin.thongbao.store' => 'Tạo thông báo',
+            'admin.thongbao.update' => 'Cập nhật thông báo',
+            'admin.thongbao.publish' => 'Phát hành thông báo',
+            'admin.thongbao.schedule' => 'Hẹn giờ thông báo',
+            'admin.thongbao.destroy' => 'Xóa thông báo',
             'admin.users.store' => 'Tạo tài khoản',
             'admin.users.update' => 'Cập nhật tài khoản',
             'admin.users.lock' => 'Khóa tài khoản',

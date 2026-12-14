@@ -177,6 +177,7 @@
           <div class="period-main">
             <div class="period-icon" aria-hidden="true">◷</div>
             <div>
+              @unless ($student->canEnroll())<p role="alert">Hồ sơ {{ $student->status }} chỉ được xem thông tin đăng ký.</p>@endunless
               <div class="period-title">{{ $period?->period_name ?? 'Chưa có đợt đăng ký đang mở' }}</div>
               @if ($period)
                 <div class="period-copy">Thời gian đăng ký: {{ $period->start_date->format('H:i d/m/Y') }} – {{ $period->end_date->format('H:i d/m/Y') }}</div>
@@ -244,7 +245,7 @@
                                 data-schedule="{{ $section->schedules->map(fn ($slot) => $slot->day_of_week_text.' · '.substr($slot->start_time, 0, 5).'–'.substr($slot->end_time, 0, 5).' · '.$slot->room)->implode("
 ") ?: 'Chưa xếp lịch' }}">
                             @csrf
-                            <button class="btn-add" type="submit" @disabled(!$period || $full || $alreadyRegistered)>
+                            <button class="btn-add" type="submit" @disabled(!$student->canEnroll() || !$period || $full || $alreadyRegistered || $section->rosterClosed() || in_array($section->id, $gradedIds))>
                               {{ $alreadyRegistered ? 'Đã đăng ký' : ($full ? 'Đã đủ sĩ số' : '＋ Đăng ký') }}
                             </button>
                           </form>
@@ -286,7 +287,7 @@
                 @forelse ($registered as $section)
                   <div class="selected-item">
                     <div><strong>{{ $section->section_code }} · {{ $section->course?->course_name }}</strong><small>{{ $section->course?->credits ?? 0 }} tín chỉ</small></div>
-                    @if ($period)
+                    @if ($period && $student->canEnroll() && !$section->rosterClosed() && !in_array($section->id, $gradedIds))
                       <form method="POST" action="{{ route('sinhvien.dangky.destroy', $section) }}" data-student-confirm="cancel"
                             data-course="{{ $section->course?->course_name }}" data-code="{{ $section->section_code }}">
                         @csrf

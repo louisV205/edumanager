@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveRegistrationPeriodRequest;
 use App\Models\AdminActivity;
 use App\Models\RegistrationPeriod;
+use App\Models\Semester;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\QueryException;
@@ -67,7 +68,11 @@ class RegistrationPeriodController extends Controller
 
     public function store(SaveRegistrationPeriodRequest $request): JsonResponse
     {
-        $period = $this->write($request, null, fn () => RegistrationPeriod::create($request->validated()));
+        $period = $this->write($request, null, function () use ($request) {
+            $this->checkOverlap($request->validated());
+
+            return RegistrationPeriod::create($request->validated());
+        });
 
         return response()->json(['data' => $this->data($period, RegistrationPeriod::gateIsOpen()), 'message' => 'Đã tạo đợt đăng ký.'], 201);
     }
@@ -79,12 +84,36 @@ class RegistrationPeriodController extends Controller
             if ((int) $values['semester_id'] !== (int) $target->semester_id && $target->enrollments()->exists()) {
                 throw ValidationException::withMessages(['semester_id' => 'Đợt đã có lượt đăng ký nên không thể chuyển sang học kỳ khác.']);
             }
+            $this->checkOverlap($values, $target);
             $target->update($values);
 
             return $target;
         });
 
         return response()->json(['data' => $this->data($period, RegistrationPeriod::gateIsOpen()), 'message' => 'Đã cập nhật đợt đăng ký.']);
+    }
+
+    private function checkOverlap(array $data, ?RegistrationPeriod $current = null): void
+    {
+        if ($data['status'] !== RegistrationPeriod::OPEN) {
+            return;
+        }
+
+        $semester = Semester::whereKey($data['semester_id'])->lockForUpdate()->firstOrFail();
+        if ($semester->status === 'Đã kết thúc') {
+            throw ValidationException::withMessages(['semester_id' => 'Không thể mở đăng ký cho học kỳ đã kết thúc.']);
+        }
+
+        $overlap = RegistrationPeriod::where('semester_id', $data['semester_id'])
+            ->when($current, fn ($query) => $query->whereKeyNot($current->id))
+            ->whereIn('status', [RegistrationPeriod::OPEN, 'ĐANG MỞ'])
+            ->where('start_date', '<', str_replace('T', ' ', $data['end_date']).':00')
+            ->where('end_date', '>', str_replace('T', ' ', $data['start_date']).':00')
+            ->lockForUpdate()->first();
+
+        if ($overlap) {
+            throw ValidationException::withMessages(['start_date' => 'Trùng thời gian với đợt đang mở: '.$overlap->period_name]);
+        }
     }
 
     public function destroy(Request $request, RegistrationPeriod $period): JsonResponse

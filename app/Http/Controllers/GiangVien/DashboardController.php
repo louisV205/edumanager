@@ -50,60 +50,64 @@ class DashboardController extends Controller
             ->orderBy('start_period')
             ->get();
 
-        $soBuoiDayTuan = $schedules->count();
+        $soBuoiDayTuan = 0;
 
         $lopCanCapNhatDiem = $mySections
             ->whereIn('grade_status', ['Chưa nhập', 'Đang nhập'])
             ->count();
 
-        // Lịch dạy sắp tới trong tuần (tính ngày thực tế trong tuần hiện tại theo thứ)
-        $startOfWeek = Carbon::now()->startOfWeek(Carbon::MONDAY);
-        $monthNames = [
-            1 => 'Tháng 1', 2 => 'Tháng 2', 3 => 'Tháng 3', 4 => 'Tháng 4',
-            5 => 'Tháng 5', 6 => 'Tháng 6', 7 => 'Tháng 7', 8 => 'Tháng 8',
-            9 => 'Tháng 9', 10 => 'Tháng 10', 11 => 'Tháng 11', 12 => 'Tháng 12',
-        ];
-
+        $now = Carbon::now('Asia/Ho_Chi_Minh');
+        $weekStart = $now->copy()->startOfWeek(Carbon::MONDAY);
         $lichDaySapToi = [];
-        foreach ($schedules->take(4) as $sch) {
-            $offsetDays = max(0, ((int) $sch->day_of_week) - 2);
-            $sessionDate = $startOfWeek->copy()->addDays($offsetDays);
+        foreach ($schedules as $sch) {
+            $start = Carbon::parse($activeSemester->start_date->toDateString(), $now->timezone);
+            $day = $weekStart->copy()->addDays($sch->day_of_week - 2);
+            if ($day->betweenIncluded($start, $activeSemester->end_date->toDateString())) {
+                $soBuoiDayTuan++;
+            }
+            $sessionDate = $now->copy()->max($start)->startOfWeek(Carbon::MONDAY)
+                ->addDays($sch->day_of_week - 2)->setTimeFromTimeString($sch->start_time);
+            if ($sessionDate < $now || $sessionDate < $start) {
+                $sessionDate->addWeek();
+            }
+            if ($sessionDate->toDateString() > $activeSemester->end_date->toDateString()) {
+                continue;
+            }
             $sec = $sch->section;
-            $enrolledCount = (int) ($enrollmentCounts[$sch->section_id] ?? $sec->current_enrollment ?? 0);
+            $enrolledCount = (int) ($enrollmentCounts[$sch->section_id] ?? 0);
 
             $lichDaySapToi[] = [
                 'day' => $sessionDate->format('d'),
-                'month' => $monthNames[(int) $sessionDate->format('n')] ?? ('Tháng ' . $sessionDate->format('n')),
+                'month' => 'Tháng '.$sessionDate->month,
+                'date' => $sessionDate,
+                'week' => (int) $weekStart->diffInWeeks($sessionDate->copy()->startOfWeek(Carbon::MONDAY)),
                 'course_name' => $sec->course->course_name ?? 'Học phần',
-                'section_code' => $sec->section_code . ' · ' . ($sec->semester->semester_name ?? $header['semesterBadge']),
+                'section_code' => $sec->section_code.' · '.($sec->semester->semester_name ?? $header['semesterBadge']),
                 'room' => $sch->room,
-                'students_count' => $enrolledCount . ' sinh viên',
-                'time' => $sch->start_time . '–' . $sch->end_time,
+                'students_count' => $enrolledCount.' sinh viên',
+                'time' => $sch->start_time.'–'.$sch->end_time,
                 'raw_code' => $sec->section_code,
             ];
         }
 
+        $lichDaySapToi = collect($lichDaySapToi)->sortBy('date')->take(4);
+
         // Tiến độ nhập điểm từng lớp cần xử lý
-        $enteredCounts = Grade::whereIn('section_id', $sectionIds)
-            ->whereNotNull('final_exam_score')
-            ->whereNotNull('midterm_score')
-            ->selectRaw('section_id, COUNT(*) as total')
-            ->groupBy('section_id')
-            ->pluck('total', 'section_id');
+        $enteredCounts = Grade::completedCounts($sectionIds);
 
         $lopCanNhap = [];
         foreach ($mySections->whereIn('grade_status', ['Chưa nhập', 'Đang nhập', 'Đang mở'])->take(3) as $sec) {
-            $totalSv = (int) ($enrollmentCounts[$sec->id] ?? $sec->current_enrollment ?? 0);
+            $totalSv = (int) ($enrollmentCounts[$sec->id] ?? 0);
             $entered = (int) ($enteredCounts[$sec->id] ?? 0);
             $percent = $totalSv > 0 ? min(100, (int) round(($entered / $totalSv) * 100)) : 0;
 
             $dueDate = $activeSemester && $activeSemester->end_date
                 ? Carbon::parse($activeSemester->end_date)->format('d/m/Y')
-                : '30/01/2027';
+                : 'Chưa xác định';
 
             $lopCanNhap[] = [
                 'name' => $sec->course->course_name ?? 'Học phần',
-                'code' => $sec->section_code . ' · ' . ($sec->grade_status ?: 'Đang nhập'),
+                'code' => $sec->section_code.' · '.($sec->grade_status ?: 'Đang nhập'),
                 'raw_code' => $sec->section_code,
                 'badge' => $sec->grade_status === 'Chưa nhập' ? 'Chưa nhập' : 'Cần hoàn tất',
                 'due_date' => $dueDate,

@@ -22,6 +22,8 @@ class SaveCourseRequest extends FormRequest
             'course_code' => ['required', 'alpha_dash:ascii', 'max:100'],
             'course_name' => ['required', 'string', 'max:255'],
             'credits' => ['required', 'integer', 'between:1,30'],
+            'department' => ['nullable', 'string', 'max:255'],
+            'prerequisites' => ['nullable', 'string', 'max:2000'],
             'course_type' => ['nullable', 'string', 'max:255'],
             'status' => ['required', Rule::in(self::STATUSES)],
         ];
@@ -43,6 +45,6 @@ class SaveCourseRequest extends FormRequest
     public function attributes(): array
     {
         return ['course_code' => 'mã môn', 'course_name' => 'tên môn học', 'credits' => 'số tín chỉ',
-            'course_type' => 'nhóm học phần', 'status' => 'trạng thái'];
+            'department' => 'khoa phụ trách', 'prerequisites' => 'mã môn tiên quyết', 'course_type' => 'nhóm học phần', 'status' => 'trạng thái'];
     }
 }

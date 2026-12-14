@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminActivity;
 use App\Models\Semester;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class HocKyController extends Controller
 {
@@ -48,7 +50,7 @@ class HocKyController extends Controller
                 'end_date' => Carbon::parse($s->end_date)->format('Y-m-d'),
                 'start_date_fmt' => Carbon::parse($s->start_date)->format('d/m/Y'),
                 'end_date_fmt' => Carbon::parse($s->end_date)->format('d/m/Y'),
-                'full_label' => $s->semester_name . ' · Năm học ' . $s->academic_year,
+                'full_label' => $s->semester_name.' · Năm học '.$s->academic_year,
                 'status' => $s->status,
                 'sections_count' => $s->sections_count,
             ];
@@ -100,10 +102,10 @@ class HocKyController extends Controller
 
         DB::transaction(function () use ($code, $semesterName, $academicYear, $validated, $isActive) {
             if ($isActive) {
-                Semester::where('is_active', true)->update(['is_active' => false]);
+                $this->closeOtherSemesters();
             }
 
-            Semester::create([
+            $semester = Semester::create([
                 'semester_code' => $code,
                 'semester_name' => $semesterName,
                 'academic_year' => $academicYear,
@@ -112,6 +114,7 @@ class HocKyController extends Controller
                 'status' => $validated['status'],
                 'is_active' => $isActive,
             ]);
+            AdminActivity::record(auth()->user(), request()->route()->getName(), $semester);
         });
 
         return redirect()->route('admin.hocky')
@@ -142,9 +145,7 @@ class HocKyController extends Controller
 
         DB::transaction(function () use ($semester, $code, $semesterName, $academicYear, $validated, $isActive) {
             if ($isActive) {
-                Semester::where('id', '!=', $semester->id)
-                    ->where('is_active', true)
-                    ->update(['is_active' => false]);
+                $this->closeOtherSemesters($semester->id);
             }
 
             $semester->update([
@@ -156,6 +157,7 @@ class HocKyController extends Controller
                 'status' => $validated['status'],
                 'is_active' => $isActive,
             ]);
+            AdminActivity::record(auth()->user(), request()->route()->getName(), $semester);
         });
 
         return redirect()->route('admin.hocky')
@@ -180,21 +182,30 @@ class HocKyController extends Controller
         }
 
         $code = $semester->semester_code;
-        $semester->delete();
+        DB::transaction(function () use ($semester) {
+            $semester->delete();
+            AdminActivity::record(auth()->user(), 'admin.hocky.destroy', $semester);
+        });
 
         return redirect()->route('admin.hocky')
             ->with('success', "Đã xóa học kỳ {$code} khỏi cơ sở dữ liệu.");
     }
 
-    /**
-     * Tách chuỗi "Học kỳ 1 · Năm học 2026–2027" thành tên học kỳ và năm học
-     */
-    protected function parseSemesterLabel(string $fullLabel): array
+    private function closeOtherSemesters(?int $except = null): void
     {
-        $parts = preg_split('/[·\/]/u', $fullLabel, 2);
-        $name = trim($parts[0] ?? $fullLabel);
-        $year = isset($parts[1]) ? trim(str_ireplace('Năm học', '', $parts[1])) : '2026–2027';
+        Semester::where('is_active', true)->when($except, fn ($query) => $query->whereKeyNot($except))
+            ->update(['is_active' => false, 'status' => 'Đã kết thúc']);
+    }
 
-        return [$name ?: 'Học kỳ 1', $year ?: '2026–2027'];
+    private function parseSemesterLabel(string $fullLabel): array
+    {
+        if (! preg_match('/^(.+?)\s*[·\/]?\s*(?:Năm học\s*)?(\d{4})\s*[-–]\s*(\d{4})$/iu', trim($fullLabel), $parts)
+            || (int) $parts[3] !== (int) $parts[2] + 1) {
+            throw ValidationException::withMessages([
+                'semester_full_name' => 'Nhập tên học kỳ kèm năm học, ví dụ Học kỳ 1 · Năm học 2026–2027.',
+            ]);
+        }
+
+        return [trim($parts[1]), $parts[2].'–'.$parts[3]];
     }
 }

@@ -13,6 +13,7 @@ use App\Models\Semester;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -21,14 +22,19 @@ class LecturerFlowTest extends TestCase
     use RefreshDatabase;
 
     protected User $lecturerUser;
+
     protected User $otherLecturerUser;
+
     protected CourseSection $mySection;
+
     protected CourseSection $otherSection;
+
     protected Student $student;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(Carbon::parse('2026-11-16 08:00', 'Asia/Ho_Chi_Minh'));
 
         $lecturerRole = Role::create(['name' => 'giang_vien', 'display_name' => 'Giảng viên']);
         $studentRole = Role::create(['name' => 'sinh_vien', 'display_name' => 'Sinh viên']);
@@ -199,5 +205,94 @@ class LecturerFlowTest extends TestCase
             'letter_grade' => 'B+',
             'status' => 'Đạt',
         ]);
+    }
+
+    public function test_only_published_grades_reach_students_and_publishing_locks_the_class(): void
+    {
+        $this->actingAs($this->lecturerUser);
+        $url = route('giangvien.nhapdiem.store');
+        $data = [
+            'section_code' => 'WEB302.01',
+            'grades' => [$this->student->id => ['attendance' => 10, 'midterm' => 10, 'final_exam' => 3]],
+        ];
+        $this->post($url, $data + ['action' => 'draft'])->assertSessionHasNoErrors();
+        $this->assertSame('Đang nhập', $this->mySection->fresh()->grade_status);
+        $this->post($url, $data + ['action' => 'finish'])->assertSessionHasNoErrors();
+        $this->assertSame('Đã hoàn tất', $this->mySection->fresh()->grade_status);
+        $this->actingAs($this->student->user)->get('/sinhvien/ket-qua')->assertSee('Chưa công bố');
+
+        $this->actingAs($this->lecturerUser)->post($url, [
+            'section_code' => 'WEB302.01', 'action' => 'publish',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('grades', [
+            'student_id' => $this->student->id, 'final_score' => 5.8, 'letter_grade' => 'F',
+            'status' => 'Học lại', 'is_locked' => true,
+        ]);
+        $this->post($url, $data)->assertSessionHasErrors('grades');
+        $this->assertSame(CourseSection::GRADES_PUBLISHED, $this->mySection->fresh()->grade_status);
+        $this->actingAs($this->student->user)->get('/sinhvien/ket-qua')->assertSee('Không đạt')->assertViewHas('passedCredits', 0);
+        $this->assertStringContainsString('Không đạt', $this->get('/sinhvien/ket-qua?export=csv')->streamedContent());
+    }
+
+    public function test_incomplete_grades_and_invalid_scores_cannot_be_finalized(): void
+    {
+        $this->actingAs($this->lecturerUser);
+        $data = ['section_code' => 'WEB302.01', 'action' => 'finish'];
+        $this->post('/giang-vien/nhap-diem', $data)->assertSessionHasErrors('grades');
+        $this->post('/giang-vien/nhap-diem', $data + ['grades' => [$this->student->id => ['attendance' => 11]]])
+            ->assertSessionHasErrors('grades.'.$this->student->id.'.attendance');
+        $this->assertDatabaseCount('grades', 0);
+    }
+
+    public function test_lecturer_navigation_keeps_section_and_respects_semester_dates(): void
+    {
+        $this->otherSection->update(['lecturer_id' => $this->mySection->lecturer_id]);
+        $this->actingAs($this->lecturerUser)->get('/giang-vien/dashboard')
+            ->assertSee(route('giangvien.nhapdiem', ['section' => 'WEB302.01']))
+            ->assertSee(route('giangvien.thoikhoabieu', ['section' => 'WEB302.01', 'week' => 0]));
+        $this->get('/giang-vien/nhap-diem?section=WEB302.01')->assertViewHas('selectedCode', 'WEB302.01');
+        $this->get('/giang-vien/nhap-diem?section=wrong')->assertRedirect(route('giangvien.lophocphan'));
+        $this->get('/giang-vien/thoi-khoa-bieu?week=1&section=WEB302.01')
+            ->assertOk()->assertSee('name="week" value="1"', false)->assertSee('Phòng A203');
+        $this->get('/giang-vien/thoi-khoa-bieu?week=20')->assertDontSee('Phòng A203');
+    }
+
+    public function test_grades_for_a_large_class_are_saved_per_page_but_finalized_together(): void
+    {
+        $this->actingAs($this->lecturerUser);
+        $studentIds = [$this->student->id];
+        for ($i = 2; $i <= 11; $i++) {
+            $account = User::factory()->create(['username' => 'sv.test.'.$i, 'role' => 'sinh_vien']);
+            $student = Student::create(['user_id' => $account->id, 'student_code' => 'QA'.$i, 'fullname' => 'Sinh viên '.$i]);
+            $this->mySection->enrollments()->create(['student_id' => $student->id, 'status' => Enrollment::REGISTERED]);
+            $studentIds[] = $student->id;
+        }
+
+        $url = route('giangvien.nhapdiem');
+        $this->get($url.'?section=WEB302.01')->assertSee('Trang sau')->assertDontSee('QA11');
+        $this->get($url.'?section=WEB302.01&page=2')->assertSee('Trang trước')->assertSee('QA11');
+        $class = ['section_code' => 'WEB302.01'];
+        $score = ['attendance' => 4, 'midterm' => 4, 'final_exam' => 4];
+        $rows = array_fill_keys(array_slice($studentIds, 0, 10), $score);
+        $this->post($url, $class + ['action' => 'draft', 'grades' => $rows])->assertSessionHasNoErrors();
+        $this->post($url, $class + ['action' => 'finish', 'grades' => $rows])->assertSessionHasErrors('grades');
+        $this->assertDatabaseCount('grades', 10);
+        $this->post($url, $class + ['action' => 'finish', 'grades' => [$studentIds[10] => $score]])->assertSessionHasNoErrors();
+        $this->post($url, $class + ['action' => 'publish'])->assertSessionHasNoErrors();
+        $this->assertSame(11, $this->mySection->grades()->where('is_locked', true)->where('status', 'Đạt')->count());
+        $this->get('/giang-vien/lop-hoc-phan?status='.urlencode('Đã công bố'))->assertOk()->assertSee('11 / 11 SV');
+    }
+
+    public function test_lecturer_class_list_preserves_search_and_has_real_pages(): void
+    {
+        for ($i = 2; $i <= 11; $i++) {
+            $section = $this->mySection->replicate();
+            $section->section_code = sprintf('WEB302.%02d', $i);
+            $section->current_enrollment = 0;
+            $section->save();
+        }
+        $this->actingAs($this->lecturerUser)->get('/giang-vien/lop-hoc-phan?keyword=WEB302')
+            ->assertOk()->assertSee('Trang sau')->assertSee('keyword=WEB302')->assertDontSee('WEB302.11');
+        $this->get('/giang-vien/lop-hoc-phan?keyword=WEB302&page=2')->assertSee('Trang trước')->assertSee('WEB302.11');
     }
 }

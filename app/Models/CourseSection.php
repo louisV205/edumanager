@@ -48,8 +48,8 @@ class CourseSection extends Model
     public function students()
     {
         return $this->belongsToMany(Student::class, 'enrollments', 'section_id', 'student_id')
-                    ->withPivot('status', 'registered_at', 'canceled_at')
-                    ->withTimestamps();
+            ->withPivot('status', 'registered_at', 'canceled_at')
+            ->withTimestamps();
     }
 
     public function grades()
@@ -61,6 +61,16 @@ class CourseSection extends Model
     {
         return $query->where('course_sections.status', 'Đang mở')
             ->whereHas('course', fn (Builder $course) => $course->where('status', Course::ACTIVE));
+    }
+
+    public function gradesLocked(): bool
+    {
+        return in_array($this->grade_status, ['Đã khóa', self::GRADES_PUBLISHED], true);
+    }
+
+    public function rosterClosed(): bool
+    {
+        return $this->gradesLocked() || $this->grade_status === 'Đã hoàn tất';
     }
 
     public function isFull(): bool
