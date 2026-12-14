@@ -5,122 +5,68 @@ namespace App\Http\Controllers\GiangVien;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\GiangVien\Concerns\InteractsWithLecturerContext;
 use App\Models\CourseSection;
-use Carbon\Carbon;
+use App\Services\LichHocService;
+use App\Services\XepLichService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ThoiKhoaBieuController extends Controller
 {
     use InteractsWithLecturerContext;
 
-    /**
-     * Hiển thị Thời khóa biểu dạng lưới tuần từ MySQL
-     */
-    public function index(Request $request)
+    public function index(Request $request, LichHocService $service): View|StreamedResponse
     {
-        $lecturer = $this->resolveLecturer();
-        $header = $this->buildHeaderContext($lecturer, $request);
-        $activeSemester = $header['activeSemester'];
-
-        // Tính tuần đang xem (?week=0 là tuần hiện tại, -1 tuần trước, +1 tuần sau)
-        $weekOffset = (int) $request->query('week', 0);
-        $monday = Carbon::now('Asia/Ho_Chi_Minh')->startOfWeek(Carbon::MONDAY)->addWeeks($weekOffset);
-        $sunday = $monday->copy()->endOfWeek(Carbon::SUNDAY);
-        $today = Carbon::today('Asia/Ho_Chi_Minh');
-
-        $weekRange = $monday->format('d/m/Y').' – '.$sunday->format('d/m/Y');
-
-        $dayNames = [
-            2 => 'Thứ Hai',
-            3 => 'Thứ Ba',
-            4 => 'Thứ Tư',
-            5 => 'Thứ Năm',
-            6 => 'Thứ Sáu',
-            7 => 'Thứ Bảy',
-            8 => 'Chủ Nhật',
-        ];
-
-        $weekDateSubtitle = 'Thứ Hai, '.$monday->format('d/m').' – Chủ Nhật, '.$sunday->format('d/m/Y');
-
-        $days = [];
-        for ($dow = 2; $dow <= 8; $dow++) {
-            $date = $monday->copy()->addDays($dow - 2);
-            $days[] = [
-                'name' => $dayNames[$dow],
-                'number' => (int) $date->format('d'),
-                'is_today' => $date->isSameDay($today),
-                'day_of_week' => $dow,
-            ];
+        $header = $this->buildHeaderContext($this->resolveLecturer(), $request);
+        if (! $request->has('semester_id') && $header['activeSemester']) {
+            $request->merge(['semester_id' => $header['activeSemester']->id]);
         }
-
-        $timeSlots = [
-            ['time_start' => '07:00', 'time_end' => '09:30', 'slot_key' => 'ca1'],
-            ['time_start' => '09:45', 'time_end' => '12:15', 'slot_key' => 'ca2'],
-            ['time_start' => '13:00', 'time_end' => '15:30', 'slot_key' => 'ca3'],
-        ];
-
-        $sectionsQuery = CourseSection::with(['course', 'schedules'])
-            ->where('lecturer_id', $lecturer->id);
-
-        if ($activeSemester) {
-            $sectionsQuery->where('semester_id', $activeSemester->id);
+        $page = $service->calendar($request);
+        if ($request->query('export') === 'csv') {
+            return $service->export($page);
         }
+        $header['activeSemester'] = $page['semester'];
 
-        $mySections = $sectionsQuery->orderBy('section_code')->get();
-        $selectedSection = $request->query('section');
+        return view('giangvien.thoi-khoa-bieu', $page + $header);
+    }
 
-        $filterClasses = $mySections->map(fn ($s) => [
-            'code' => $s->section_code,
-            'label' => $s->section_code.' · '.($s->course->course_name ?? 'Môn học'),
-        ])->all();
-
-        $grid = [
-            'ca1' => [],
-            'ca2' => [],
-            'ca3' => [],
-        ];
-
-        $colors = ['', 'teal', 'purple', 'gold'];
-        $colorIdx = 0;
-
-        foreach ($mySections as $sec) {
-            $colorClass = $colors[$colorIdx % count($colors)];
-            $colorIdx++;
-
-            if ($selectedSection && $selectedSection !== 'all' && $sec->section_code !== $selectedSection) {
-                continue;
+    public function requestChange(Request $request, XepLichService $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'session_id' => 'required|integer',
+            'request_type' => 'required|in:pause,move,add',
+            'reason' => 'required|string|max:500',
+        ] + ($request->input('request_type') === 'pause' ? [] : XepLichService::SLOT_RULES));
+        $lecturer = $request->user()->lecturer;
+        LichHocService::save(fn () => DB::transaction(function () use ($data, $service, $lecturer) {
+            $session = DB::table('section_sessions')->where('id', $data['session_id'])->first();
+            abort_unless($session, 404);
+            $section = CourseSection::where('lecturer_id', $lecturer->id)->where('status', '<>', 'Đã hủy')
+                ->lockForUpdate()->findOrFail($session->section_id);
+            $type = $data['request_type'];
+            $number = $type === 'add' ? null : $session->session_no;
+            $requests = DB::table('schedule_change_requests')->where('section_id', $section->id)
+                ->where('lecturer_id', $lecturer->id)->where('session_no', $number)->where('status', 'pending');
+            if ($requests->exists()) {
+                throw ValidationException::withMessages(['request_type' => 'Lớp đã có yêu cầu tương ứng đang chờ duyệt.']);
             }
-
-            foreach ($sec->schedules as $sch) {
-                $date = $monday->copy()->addDays($sch->day_of_week - 2)->toDateString();
-                if ($date < $activeSemester->start_date->toDateString() || $date > $activeSemester->end_date->toDateString()) {
-                    continue;
+            $values = [];
+            if ($type !== 'pause') {
+                $slot = $service->slot($data);
+                if ($data['date'] < $section->semester->start_date->toDateString() || $data['date'] > $section->semester->end_date->toDateString()) {
+                    throw ValidationException::withMessages(['date' => 'Ngày đề xuất phải nằm trong học kỳ.']);
                 }
-                $slotKey = 'ca1';
-                if ((int) $sch->start_period >= 7 || $sch->start_time >= '13:00') {
-                    $slotKey = 'ca3';
-                } elseif ((int) $sch->start_period >= 4 || $sch->start_time >= '09:30') {
-                    $slotKey = 'ca2';
-                }
-
-                $grid[$slotKey][(int) $sch->day_of_week] = [
-                    'course_name' => $sec->course->course_name ?? 'Học phần',
-                    'section_code' => $sec->section_code,
-                    'room' => $sch->room,
-                    'teacher' => $lecturer->fullname,
-                    'color_class' => $colorClass,
-                ];
+                $values = ['proposed_start' => $slot['starts_at'], 'proposed_end' => $slot['ends_at'], 'proposed_room' => $slot['room']];
             }
-        }
+            DB::table('schedule_change_requests')->insert($values + [
+                'section_id' => $section->id, 'session_no' => $number, 'lecturer_id' => $lecturer->id,
+                'request_type' => $type, 'reason' => $data['reason'],
+            ]);
+        }));
 
-        return view('giangvien.thoi-khoa-bieu', array_merge($header, [
-            'weekRange' => $weekRange,
-            'weekDateSubtitle' => $weekDateSubtitle,
-            'weekOffset' => $weekOffset,
-            'days' => $days,
-            'timeSlots' => $timeSlots,
-            'grid' => $grid,
-            'filterClasses' => $filterClasses,
-            'selectedSection' => $selectedSection,
-        ]));
+        return back()->with('success', 'Đã gửi yêu cầu tới Phòng Đào tạo. Lịch chỉ thay đổi sau khi được duyệt.');
     }
 }

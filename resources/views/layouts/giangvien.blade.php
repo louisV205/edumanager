@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
   @stack('styles')
-</head>
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}"></head>
 <body>
   <div class="app">
     <!-- Topbar (Header 72px) -->
@@ -34,18 +34,19 @@
           </select>
         </form>
         <a href="{{ url('/giang-vien/thong-bao') }}" class="icon-button notification-button" aria-label="Thông báo" title="Thông báo">
-          ♧@if(($unreadNoticeCount ?? 0) > 0)<span class="notification-dot"></span>@endif
+          ◉@if(($unreadNoticeCount ?? 0) > 0)<span class="notification-dot"></span>@endif
         </a>
         <a href="{{ url('/giang-vien/ho-so') }}" class="profile" style="text-decoration: none; color: inherit; cursor: pointer;">
-          <div class="avatar">{{ $userInitials ?? 'MA' }}</div>
+          <div class="avatar">{{ $userInitials ?? '' }}</div>
           <div class="profile-info">
-            <div class="profile-name">{{ $userName ?? 'Nguyễn Minh Anh' }}</div>
-            <span class="profile-id">Giảng viên · {{ $userCode ?? 'GV00128' }}</span>
+            <div class="profile-name">{{ $userName ?? auth()->user()->name }}</div>
+            <span class="profile-id">Giảng viên · {{ $userCode ?? auth()->user()->username }}</span>
           </div>
         </a>
-        <a href="{{ route('logout') }}" class="icon-button" aria-label="Đăng xuất" title="Đăng xuất" style="text-decoration: none; color: #dc2626; font-size: 15px;">
-          ⎋
-        </a>
+        <form method="post" action="{{ route('logout') }}" data-heading="Đăng xuất khỏi tài khoản?" data-confirm="Bạn sẽ quay về trang đăng nhập của EduManager." data-symbol="logout" data-cancel="Ở lại">
+          @csrf
+          <button class="btn-subtle" type="submit">Đăng xuất</button>
+        </form>
       </div>
     </header>
 
@@ -92,5 +93,6 @@
   </div>
 
   @stack('scripts')
+@include('portal.confirm')
 </body>
 </html>

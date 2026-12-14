@@ -3,6 +3,37 @@
 @section('title', 'EduManager — Lớp học phần của tôi')
 
 @section('content')
+  @isset($group)
+    <a class="btn-subtle" href="{{ route('giangvien.lophocphan',['semester_id'=>$group->semester_id]) }}">‹ Lớp học phần của tôi</a>
+    <section class="page-heading">
+      <div>
+        <h1>{{ $group->section_code }} · {{ $group->course->course_name }}</h1>
+        <p>{{ $group->semester->displayName() }} · {{ $members->count() }} / {{ $group->capacity }} sinh viên · {{ $group->grade_status }}</p>
+        @foreach ($group->schedules as $slot)
+          <p>{{ $slot->day_of_week == 8 ? 'Chủ nhật' : 'Thứ '.$slot->day_of_week }} · {{ substr($slot->start_time,0,5) }} – {{ substr($slot->end_time,0,5) }} · {{ $slot->room }}</p>
+        @endforeach
+      </div>
+    </section>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin:20px 0">
+      <a class="btn-subtle" href="{{ route('giangvien.nhapdiem',['section'=>$group->section_code,'semester_id'=>$group->semester_id]) }}">Nhập điểm lớp</a>
+      <a class="btn-subtle" href="{{ route('giangvien.thoikhoabieu',['section'=>$group->section_code,'semester_id'=>$group->semester_id]) }}">Lịch giảng dạy</a>
+      <a class="btn-subtle" href="{{ route('giangvien.nhapdiem',['section'=>$group->section_code,'semester_id'=>$group->semester_id,'drafts'=>0]) }}">Lịch sử lưu</a>
+      <a class="btn-subtle" href="{{ route('giangvien.roster',['section'=>$group,'export'=>'csv']) }}">Tải danh sách CSV</a>
+    </div>
+    <section style="overflow:auto;background:white;border-radius:14px;padding:18px">
+      <h2>Danh sách sinh viên</h2>
+      <table style="width:100%;text-align:left">
+        <thead><tr><th>STT</th><th>Mã sinh viên</th><th>Họ tên</th><th>Lớp</th></tr></thead>
+        <tbody>
+          @forelse($members as $member)
+            <tr><td>{{ $loop->iteration }}</td><td>{{ $member->student_code }}</td><td>{{ $member->fullname }}</td><td>{{ $member->classname }}</td></tr>
+          @empty
+            <tr><td colspan="4">Chưa có sinh viên đăng ký.</td></tr>
+          @endforelse
+        </tbody>
+      </table>
+    </section>
+  @else
   @error('section') <p role="alert">{{ $message }}</p> @enderror
   <!-- Breadcrumb với liên kết quay lại Dashboard -->
   <div class="breadcrumb">
@@ -74,7 +105,7 @@
         @forelse($danhSachLop as $lop)
           <tr>
             <td>
-              <div class="class-code">{{ $lop['class_code'] }}</div>
+              <a class="class-code" href="{{ route('giangvien.roster',$lop['id']) }}">{{ $lop['class_code'] }}</a>
               <div class="class-name">{{ $lop['course_name'] }}</div>
               <div class="class-teacher">{{ $lop['teacher'] }}</div>
             </td>
@@ -108,7 +139,7 @@
               </a>
             </td>
             <td class="col-action">
-              <a href="{{ route('giangvien.nhapdiem', ['section' => $lop['class_code']]) }}" class="row-menu" title="Mở sổ nhập điểm cho lớp {{ $lop['class_code'] }}">···</a>
+              <a href="{{ route('giangvien.roster',$lop['id']) }}" class="row-menu" title="Xem chi tiết lớp {{ $lop['class_code'] }}">···</a>
             </td>
           </tr>
         @empty
@@ -124,11 +155,7 @@
     <div class="table-footer">
       <span>Hiển thị {{ $sections->firstItem() ?? 0 }}–{{ $sections->lastItem() ?? 0 }} trong {{ $sections->total() }} lớp</span>
       @if($sections->hasPages())
-        <nav class="pagination" aria-label="Phân trang lớp học phần">
-          @if($sections->previousPageUrl())<a href="{{ $sections->previousPageUrl() }}">Trang trước</a>@endif
-          <span>{{ $sections->currentPage() }} / {{ $sections->lastPage() }}</span>
-          @if($sections->nextPageUrl())<a href="{{ $sections->nextPageUrl() }}">Trang sau</a>@endif
-        </nav>
+        @include('portal.pager',['paginator'=>$sections])
       @endif
     </div>
   </section>
@@ -138,4 +165,5 @@
     <span class="scope-icon">i</span>
     <span><strong>Phạm vi dữ liệu:</strong> Danh sách này chỉ hiển thị các lớp học phần được phân công cho tài khoản giảng viên hiện tại.</span>
   </div>
+  @endisset
 @endsection

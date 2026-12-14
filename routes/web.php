@@ -17,6 +17,7 @@ use App\Http\Controllers\GiangVien\DashboardController as GiangVienDashboardCont
 use App\Http\Controllers\GiangVien\DiemController as GiangVienDiemController;
 use App\Http\Controllers\GiangVien\HoSoController as GiangVienHoSoController;
 use App\Http\Controllers\GiangVien\LopHocPhanController as GiangVienLopHocPhanController;
+use App\Http\Controllers\GiangVien\RosterController;
 use App\Http\Controllers\GiangVien\ThoiKhoaBieuController as GiangVienThoiKhoaBieuController;
 use App\Http\Controllers\GiangVien\ThongBaoController as GiangVienThongBaoController;
 use App\Http\Controllers\SinhVien\DashboardController as StudentDashboardController;
@@ -52,6 +53,8 @@ Route::middleware(['auth', EnsureLecturer::class])->prefix('giang-vien')->name('
     Route::get('/dashboard', [GiangVienDashboardController::class, 'index'])->name('dashboard');
     Route::get('/lop-hoc-phan', [GiangVienLopHocPhanController::class, 'index'])->name('lophocphan');
     Route::get('/thoi-khoa-bieu', [GiangVienThoiKhoaBieuController::class, 'index'])->name('thoikhoabieu');
+    Route::get('/lop-hoc-phan/{section}', RosterController::class)->whereNumber('section')->name('roster');
+    Route::post('/thoi-khoa-bieu/yeu-cau', [GiangVienThoiKhoaBieuController::class, 'requestChange'])->name('thoikhoabieu.request');
     Route::get('/nhap-diem', [GiangVienDiemController::class, 'index'])->name('nhapdiem');
     Route::post('/nhap-diem', [GiangVienDiemController::class, 'store'])->name('nhapdiem.store');
     Route::get('/thong-bao', [GiangVienThongBaoController::class, 'index'])->name('thongbao');

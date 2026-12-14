@@ -1,0 +1,140 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\CourseSection;
+use App\Models\Semester;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class AcademicCalendarTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private User $teacher;
+
+    private User $student;
+
+    private CourseSection $section;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::parse('2026-11-18 10:00', 'Asia/Ho_Chi_Minh'));
+        $this->seed();
+        DB::table('registration_gate')->where('id', 1)->update(['is_open' => true]);
+        $this->admin = User::where('role', 'admin')->firstOrFail();
+        $this->teacher = User::where('username', 'GV00128')->firstOrFail();
+        $this->student = User::where('username', '22A10001')->firstOrFail();
+        $this->section = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+    }
+
+    private function requireMysql(): void
+    {
+        if (DB::getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Lịch theo ngày sử dụng view và trigger MySQL 8.');
+        }
+    }
+
+    private function plan(): array
+    {
+        return ['section_id' => $this->section->id, 'lecturer_id' => $this->teacher->lecturer->id,
+            'session_count' => 2, 'date' => '2026-11-17', 'start_time' => '07:00', 'end_time' => '09:30', 'room' => 'Phòng A203'];
+    }
+
+    public function test_calendar_permissions_and_term_cutoff(): void
+    {
+        $this->actingAs($this->student)->get('/admin/lich-hoc')->assertForbidden();
+        $this->post('/admin/lich-hoc/buoi')->assertForbidden();
+        $this->post('/giang-vien/thoi-khoa-bieu/yeu-cau')->assertForbidden();
+        $this->actingAs($this->teacher)->get('/admin/lop-nguyen-vong')->assertForbidden();
+        $this->post('/admin/lop-nguyen-vong')->assertForbidden();
+        $this->actingAs($this->admin)->get('/admin/lich-hoc')->assertOk();
+        $this->get('/admin/lop-nguyen-vong')->assertOk();
+        $next = Semester::where('is_active', false)->firstOrFail();
+        $old = Semester::create(['semester_code' => 'OLD', 'semester_name' => 'Kỳ lưu trữ',
+            'start_date' => '2024-09-01', 'end_date' => '2025-01-31', 'academic_year' => '2024-2025']);
+        $this->actingAs($this->student)->get('/sinhvien/thoi-khoa-bieu?semester_id='.$next->id)
+            ->assertOk()->assertViewHas('semester', fn ($term) => $term->is_active)
+            ->assertViewHas('semesters', fn ($terms) => ! $terms->contains($next) && ! $terms->contains($old));
+        $this->actingAs($this->teacher)->get('/giang-vien/thoi-khoa-bieu?section=WEB302.01')
+            ->assertOk()->assertDontSee('Kỳ lưu trữ')->assertDontSee('DBI202.02');
+    }
+
+    public function test_admin_changes_are_visible_to_both_roles_and_no_weekly_ghosts_remain(): void
+    {
+        $this->requireMysql();
+        $this->actingAs($this->admin)->post('/admin/lich-hoc/tao-lich', $this->plan())
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseCount('section_sessions', 3);
+        $this->assertDatabaseHas('section_sessions', ['session_no' => 0, 'starts_at' => '2026-12-01 07:00:00']);
+        $id = DB::table('section_sessions')->where('session_no', 1)->value('id');
+        $payload = ['date' => '2026-11-20', 'room' => 'Bù 311', 'reason' => 'Đổi phòng', 'status' => 'scheduled', 'is_provisional' => 0] + $this->plan();
+        $this->patch('/admin/lich-hoc/buoi/'.$id, $payload)->assertSessionHasNoErrors();
+        foreach (['sinhvien' => $this->student, 'giang-vien' => $this->teacher] as $role => $user) {
+            $path = '/'.$role.'/thoi-khoa-bieu?section_id='.$this->section->id;
+            $this->actingAs($user)->get($path)->assertOk()->assertSee('Bù 311')
+                ->assertViewHas('events', fn ($events) => $events->count() === 1 && $events->first()->starts_at === '2026-11-20 07:00:00');
+            $this->get($path.'&view=term')->assertSee('Thi cuối kỳ')->assertViewHas('events', fn ($events) => $events->count() === 3);
+            $this->get($path.'&week=2026-12-08')->assertViewHas('events', fn ($events) => $events->isEmpty());
+        }
+        $this->actingAs($this->admin)->patch('/admin/lich-hoc/buoi/'.$id, ['status' => 'paused'] + $payload)->assertSessionHasNoErrors();
+        $this->actingAs($this->student)->get('/sinhvien/thoi-khoa-bieu')->assertSee('Tạm ngưng');
+        $this->assertDatabaseCount('session_changes', 2);
+        $this->actingAs(User::where('username', '22A10002')->firstOrFail())
+            ->get('/sinhvien/thoi-khoa-bieu?section_id='.$this->section->id)->assertDontSee('Bù 311');
+    }
+
+    public function test_lecturer_can_request_changes_only_for_own_classes_and_conflicts_roll_back(): void
+    {
+        $this->requireMysql();
+        $this->actingAs($this->admin)->post('/admin/lich-hoc/tao-lich', $this->plan())->assertSessionHasNoErrors();
+        $this->post('/admin/lop-nguyen-vong', ['section_code' => 'DUP.NV', 'capacity' => 25,
+            'semester_id' => $this->section->semester_id, 'course_id' => $this->section->course_id] + $this->plan())
+            ->assertSessionHasErrors('lich_hoc');
+        $this->assertDatabaseMissing('course_sections', ['section_code' => 'DUP.NV']);
+        $this->assertDatabaseCount('section_sessions', 3);
+        $request = ['session_id' => DB::table('section_sessions')->where('session_no', 1)->value('id'),
+            'request_type' => 'pause', 'reason' => 'Nghỉ đột xuất'];
+        $path = '/giang-vien/thoi-khoa-bieu/yeu-cau';
+        $this->actingAs(User::where('username', 'GV00131')->firstOrFail())->post($path, $request)->assertNotFound();
+        $this->actingAs($this->teacher)->post($path, $request)->assertSessionHasNoErrors();
+        $this->post($path, $request)->assertSessionHasErrors('request_type');
+        $this->assertDatabaseCount('schedule_change_requests', 1);
+        $this->assertDatabaseHas('section_sessions', ['id' => $request['session_id'], 'status' => 'scheduled']);
+        $this->actingAs($this->student)->get('/sinhvien/thoi-khoa-bieu')->assertDontSee('Nghỉ đột xuất');
+    }
+
+    public function test_wish_review_does_not_enrol_and_future_calendar_requires_registration(): void
+    {
+        $this->requireMysql();
+        $next = Semester::where('is_active', false)->firstOrFail();
+        $this->section->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        $wish = ['semester_id' => $next->id, 'course_id' => $this->section->course_id];
+        $this->actingAs($this->student)->post('/sinhvien/nguyen-vong', $wish)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('study_requests', ['study_type' => 'improvement', 'student_id' => $this->student->student->id]);
+        $this->actingAs($this->admin)->post('/admin/lop-nguyen-vong', $wish + [
+            'section_code' => 'WEB.NV', 'date' => '2027-02-01', 'capacity' => 10] + $this->plan())->assertSessionHasNoErrors();
+        $class = CourseSection::where('section_code', 'WEB.NV')->firstOrFail();
+        $this->patch('/admin/lop-nguyen-vong/'.DB::table('study_requests')->value('id'),
+            ['decision' => 'opened', 'section_id' => $class->id])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('enrollments', ['section_id' => $class->id]);
+        $url = '/sinhvien/thoi-khoa-bieu?view=term&semester_id='.$next->id;
+        $this->actingAs($this->student)->get($url)->assertDontSee('WEB.NV');
+        DB::table('registration_periods')->insert(['semester_id' => $next->id, 'period_name' => 'Đợt bổ sung',
+            'start_date' => '2026-11-16', 'end_date' => '2026-11-25', 'status' => 'Đang mở']);
+        $this->post('/sinhvien/dang-ky/'.$class->id)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->get($url)->assertSee('WEB.NV')->assertSee('Thi cuối kỳ');
+        $this->assertDatabaseHas('enrollments', ['section_id' => $class->id, 'study_type' => 'improvement']);
+        DB::statement('CALL edu_set_rate(?, ?, ?)', [$next->academic_year, 550000, $this->admin->id]);
+        $this->get('/sinhvien/hoc-phi?semester_id='.$next->id)->assertOk()->assertSee('WEB.NV')
+            ->assertSee('Cải thiện')->assertSee('×2')->assertSee('3.300.000 đ');
+        $this->delete('/sinhvien/dang-ky/'.$class->id)->assertSessionHasNoErrors();
+        $this->get($url)->assertDontSee('WEB.NV');
+    }
+}
