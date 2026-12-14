@@ -57,11 +57,16 @@ class LopHocPhanController extends Controller
         $sections = $baseQuery->orderBy('section_code')->paginate(10)->withQueryString();
         $sectionIds = $sections->pluck('id');
 
-        $enrollmentCounts = Enrollment::whereIn('section_id', $sectionIds)
+        $enrollmentsBySection = Enrollment::with(['student.user'])
+            ->whereIn('section_id', $sectionIds)
             ->where('status', 'Đã đăng ký')
-            ->selectRaw('section_id, COUNT(*) as total')
-            ->groupBy('section_id')
-            ->pluck('total', 'section_id');
+            ->orderBy('id')
+            ->get()
+            ->groupBy('section_id');
+
+        $gradesBySection = Grade::whereIn('section_id', $sectionIds)
+            ->get()
+            ->groupBy('section_id');
 
         $enteredCounts = Grade::completedCounts($sectionIds);
 
@@ -73,7 +78,10 @@ class LopHocPhanController extends Controller
                 : 'Chưa xếp lịch';
             $room = $sch ? $sch->room : 'Chưa có phòng';
 
-            $totalStudents = (int) ($enrollmentCounts[$sec->id] ?? 0);
+            $secEnrollments = $enrollmentsBySection->get($sec->id, collect());
+            $secGrades = $gradesBySection->get($sec->id, collect())->keyBy('student_id');
+
+            $totalStudents = $secEnrollments->count();
             $enteredCount = (int) ($enteredCounts[$sec->id] ?? 0);
             $percent = $totalStudents > 0 ? min(100, (int) round(($enteredCount / $totalStudents) * 100)) : 0;
 
@@ -87,11 +95,38 @@ class LopHocPhanController extends Controller
                 ? 'Chưa có sinh viên'
                 : ($enteredCount > 0 ? "{$enteredCount} / {$totalStudents} SV" : "0 / {$totalStudents} SV");
 
+            $credits = $sec->course?->credits ?? 0;
+            $dept = $sec->course?->department ?: $lecturer->department;
+            $courseMeta = ($credits > 0 ? "{$credits} tín chỉ" : 'Học phần')
+                .($dept ? " · {$dept}" : '');
+
+            $studentsList = [];
+            foreach ($secEnrollments->values() as $idx => $enr) {
+                $sv = $enr->student;
+                if (! $sv) {
+                    continue;
+                }
+                $g = $secGrades->get($sv->id);
+                $scoreSummary = ($g && $g->final_score !== null)
+                    ? number_format((float) $g->final_score, 2).' ('.($g->letter_grade ?? '—').')'
+                    : 'Chưa đủ điểm';
+
+                $studentsList[] = [
+                    'stt' => str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
+                    'student_code' => $sv->student_code,
+                    'fullname' => $sv->fullname,
+                    'class_major' => $sv->classname ?: ($sv->major ?: '—'),
+                    'email' => $sv->user?->email ?? '—',
+                    'score_summary' => $scoreSummary,
+                    'has_full_score' => (bool) ($g && $g->final_score !== null),
+                ];
+            }
+
             $danhSachLop[] = [
                 'id' => $sec->id,
                 'class_code' => $sec->section_code,
                 'course_name' => $sec->course->course_name ?? 'Học phần',
-                'teacher' => 'Giảng viên: '.$lecturer->fullname,
+                'course_meta' => $courseMeta,
                 'term' => $sec->semester->semester_name ?? ($activeSemester->semester_name ?? 'Chưa có học kỳ'),
                 'year' => $sec->semester->academic_year ?? ($activeSemester->academic_year ?? '—'),
                 'schedule_day' => $scheduleDay,
@@ -102,6 +137,7 @@ class LopHocPhanController extends Controller
                 'status_class' => $statusClass,
                 'grade_text' => $gradeText,
                 'progress_percent' => $percent,
+                'students_list' => $studentsList,
             ];
         }
 

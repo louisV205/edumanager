@@ -36,6 +36,7 @@
         'lop-hoc-phan' => ['Quản lý lớp học phần', 'Theo dõi môn, học kỳ, giảng viên, lịch/phòng, sĩ số và trạng thái lớp.'],
         'dot-dang-ky' => ['Quản lý đợt đăng ký', 'Cấu hình thời gian và theo dõi trạng thái từng đợt.'],
         'thong-bao' => ['Quản lý thông báo', 'Soạn nội dung, chọn phạm vi người nhận và theo dõi ngày đăng.'],
+        'tai-khoan' => ['Hồ sơ quản trị viên', 'Quản lý thông tin tài khoản và bảo mật đăng nhập Phòng Đào tạo.'],
     ];
 @endphp
 <header class="topbar">
@@ -95,6 +96,9 @@
         @yield('content')
         @if (request()->routeIs('admin.hocphi', 'admin.thongbao'))
             @include('portal.confirm')
+        @endif
+        @if (!in_array($screen, ['dashboard', 'nguoi-dung', 'ho-so', 'mon-hoc', 'dot-dang-ky', 'hoc-ky', 'lop-hoc-phan', 'thong-bao', 'tai-khoan', 'hoc-phi', 'lich-hoc', 'nguyen-vong'], true))
+            <p class="preview-note">Các khối và danh mục chưa nối API đang dùng dữ liệu mẫu.</p>
         @endif
     </main>
 </div>

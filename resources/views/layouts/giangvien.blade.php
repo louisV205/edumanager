@@ -21,11 +21,16 @@
 
       <div class="top-actions">
         <form method="GET" action="{{ url()->current() }}" style="margin:0;">
+          @foreach(request()->only(['keyword', 'status', 'status_filter', 'tab', 'week']) as $qKey => $qVal)
+            @if(is_scalar($qVal) && (string) $qVal !== '')
+              <input type="hidden" name="{{ $qKey }}" value="{{ $qVal }}" />
+            @endif
+          @endforeach
           <select name="semester_id" class="term-select" aria-label="Học kỳ" onchange="this.form.submit()">
             @if(isset($semesters) && count($semesters) > 0)
               @foreach($semesters as $sem)
                 <option value="{{ $sem->id }}" {{ isset($activeSemester) && $activeSemester->id === $sem->id ? 'selected' : '' }}>
-                  {{ $sem->semester_name }} · {{ $sem->academic_year }}
+                  {{ preg_match('/\d{4}/', (string) $sem->semester_name) ? $sem->semester_name : ($sem->semester_name . ' · ' . $sem->academic_year) }}
                 </option>
               @endforeach
             @else
@@ -43,9 +48,11 @@
             <span class="profile-id">Giảng viên · {{ $userCode ?? auth()->user()->username }}</span>
           </div>
         </a>
-        <form method="post" action="{{ route('logout') }}" data-heading="Đăng xuất khỏi tài khoản?" data-confirm="Bạn sẽ quay về trang đăng nhập của EduManager." data-symbol="logout" data-cancel="Ở lại">
+        <form method="post" style="margin: 0;" action="{{ route('logout') }}" data-heading="Đăng xuất khỏi tài khoản?" data-confirm="Bạn sẽ quay về trang đăng nhập của EduManager." data-symbol="logout" data-cancel="Ở lại">
           @csrf
-          <button class="btn-subtle" type="submit">Đăng xuất</button>
+          <button type="submit" aria-label="Đăng xuất" style="height: 36px; padding: 0 14px; border: 1px solid #d9e1e8; border-radius: 9px; background: #fff; color: #17324d; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;">
+            Đăng xuất
+          </button>
         </form>
       </div>
     </header>
@@ -69,7 +76,11 @@
               <span class="nav-icon">✓</span>Nhập điểm
             </a>
             <a class="{{ request()->is('giang-vien/thong-bao*') ? 'active' : '' }}" href="{{ url('/giang-vien/thong-bao') }}">
-              <span class="nav-icon">◉</span>Thông báo
+              <span class="nav-icon">◉</span>
+              <span style="flex: 1;">Thông báo</span>
+              @if(($unreadNoticeCount ?? 0) > 0)
+                <span class="sidebar-unread-badge" style="min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #e26a5c; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;">{{ $unreadNoticeCount }}</span>
+              @endif
             </a>
             <a class="{{ request()->is('giang-vien/ho-so*') ? 'active' : '' }}" href="{{ url('/giang-vien/ho-so') }}">
               <span class="nav-icon">●</span>Hồ sơ cá nhân

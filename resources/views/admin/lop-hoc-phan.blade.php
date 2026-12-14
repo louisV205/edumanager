@@ -4,6 +4,7 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
+<style>.sidebar { display: block; }</style>
 @endpush
 
 @section('sidebar_note')
@@ -218,16 +219,22 @@
 
       <form action="{{ route('admin.lophocphan.store') }}" method="POST">
         @csrf
+        <input type="hidden" name="_modal" value="create" />
+        @if($errors->any() && old('_modal') === 'create')
+          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+            ⚠ {{ $errors->first() }}
+          </div>
+        @endif
         <div class="modal-grid-2">
           <div class="admin-modal-field">
             <label class="admin-modal-label" for="createSecCode">Mã lớp *</label>
-            <input type="text" id="createSecCode" name="section_code" class="admin-modal-input" placeholder="VD: WEB302.03" required />
+            <input type="text" id="createSecCode" name="section_code" class="admin-modal-input" value="{{ old('_modal') === 'create' ? old('section_code') : '' }}" placeholder="VD: WEB302.03" required />
           </div>
           <div class="admin-modal-field">
             <label class="admin-modal-label" for="createSecCourse">Môn học *</label>
             <select id="createSecCourse" name="course_id" class="admin-modal-input" required>
               @foreach($courses as $c)
-                <option value="{{ $c->id }}">{{ $c->course_code }} · {{ $c->course_name }} ({{ $c->credits }} TC)</option>
+                <option value="{{ $c->id }}" @selected(old('_modal') === 'create' && (int) old('course_id') === $c->id)>{{ $c->course_code }} · {{ $c->course_name }} ({{ $c->credits }} TC)</option>
               @endforeach
             </select>
           </div>
@@ -238,7 +245,7 @@
             <label class="admin-modal-label" for="createSecSemester">Học kỳ *</label>
             <select id="createSecSemester" name="semester_id" class="admin-modal-input" required>
               @foreach($semesters as $s)
-                <option value="{{ $s->id }}" @selected($s->is_active)>{{ $s->semester_code }} ({{ $s->semester_name }})</option>
+                <option value="{{ $s->id }}" @selected(old('_modal') === 'create' ? ((int) old('semester_id') === $s->id) : $s->is_active)>{{ $s->semester_code }} ({{ $s->semester_name }})</option>
               @endforeach
             </select>
           </div>
@@ -247,7 +254,7 @@
             <select id="createSecLecturer" name="lecturer_id" class="admin-modal-input">
               <option value="">— Chưa phân công —</option>
               @foreach($lecturers as $lec)
-                <option value="{{ $lec->id }}">{{ $lec->lecturer_code }} · {{ $lec->fullname }}</option>
+                <option value="{{ $lec->id }}" @selected(old('_modal') === 'create' && (string) old('lecturer_id') === (string) $lec->id)>{{ $lec->lecturer_code }} · {{ $lec->fullname }}</option>
               @endforeach
             </select>
           </div>
@@ -258,7 +265,7 @@
             <label class="admin-modal-label" for="createSecSchedule">Lịch học *</label>
             <select id="createSecSchedule" name="schedule_text" class="admin-modal-input" required>
               @foreach($scheduleOptions as $sch)
-                <option value="{{ $sch }}">{{ $sch }}</option>
+                <option value="{{ $sch }}" @selected(old('_modal') === 'create' && old('schedule_text') === $sch)>{{ $sch }}</option>
               @endforeach
             </select>
           </div>
@@ -266,7 +273,7 @@
             <label class="admin-modal-label" for="createSecRoom">Phòng học *</label>
             <select id="createSecRoom" name="room" class="admin-modal-input" required>
               @foreach($roomOptions as $rm)
-                <option value="{{ $rm }}">{{ $rm }}</option>
+                <option value="{{ $rm }}" @selected(old('_modal') === 'create' && old('room') === $rm)>{{ $rm }}</option>
               @endforeach
             </select>
           </div>
@@ -275,14 +282,14 @@
         <div class="modal-grid-2">
           <div class="admin-modal-field">
             <label class="admin-modal-label" for="createSecCapacity">Sĩ số tối đa *</label>
-            <input type="number" id="createSecCapacity" name="capacity" class="admin-modal-input" value="40" min="10" max="200" required />
+            <input type="number" id="createSecCapacity" name="capacity" class="admin-modal-input" value="{{ old('_modal') === 'create' ? old('capacity', 40) : 40 }}" min="10" max="200" required />
           </div>
           <div class="admin-modal-field">
             <label class="admin-modal-label" for="createSecStatus">Trạng thái *</label>
             <select id="createSecStatus" name="status" class="admin-modal-input" required>
-              <option value="Đang mở">Đang mở</option>
-              <option value="Sắp mở">Sắp mở</option>
-              <option value="Đã kết thúc">Đã kết thúc</option>
+              @foreach(['Đang mở', 'Sắp mở', 'Đã kết thúc'] as $stOpt)
+                <option value="{{ $stOpt }}" @selected(old('_modal') === 'create' && old('status') === $stOpt)>{{ $stOpt }}</option>
+              @endforeach
             </select>
           </div>
         </div>
@@ -340,6 +347,15 @@
       <form id="editSectionForm" method="POST">
         @csrf
         @method('PUT')
+        <input type="hidden" name="_modal" value="edit" />
+        <input type="hidden" name="_edit_id" id="editSecIdHidden" />
+        <input type="hidden" name="_subtitle" id="editSecSubHidden" />
+        <input type="hidden" name="_course_term" id="editSecCourseTermHidden" />
+        @if($errors->any() && old('_modal') === 'edit')
+          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+            ⚠ {{ $errors->first() }}
+          </div>
+        @endif
         <div class="admin-modal-field">
           <label class="admin-modal-label">Môn học / Học kỳ</label>
           <input type="text" id="editSecCourseTerm" class="admin-modal-input" readonly />
@@ -403,6 +419,15 @@
 
       <form id="assignSectionForm" method="POST">
         @csrf
+        <input type="hidden" name="_modal" value="assign" />
+        <input type="hidden" name="_edit_id" id="assignSecIdHidden" />
+        <input type="hidden" name="_semester_id" id="assignSecSemesterHidden" />
+        <input type="hidden" name="_subtitle" id="assignSecSubHidden" />
+        @if($errors->any() && old('_modal') === 'assign')
+          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+            ⚠ {{ $errors->first() }}
+          </div>
+        @endif
         <div class="admin-modal-field">
           <label class="admin-modal-label" for="assignSecLecturer">Giảng viên</label>
           <select id="assignSecLecturer" name="lecturer_id" class="admin-modal-input" onchange="checkScheduleConflict()" required>
@@ -539,9 +564,14 @@
 
   function openSectionEdit(sec) {
     activeSection = sec;
+    const sub = sec.subtitle || (sec.section_code + ' · ' + sec.course_name);
+    const courseTerm = sec.course_term || (sec.course_code + ' · ' + sec.credits + ' tín chỉ  |  ' + sec.semester_label);
     document.getElementById('editSectionForm').action = '/admin/lop-hoc-phan/' + sec.id;
-    document.getElementById('editSecSubtitle').textContent = sec.section_code + ' · ' + sec.course_name;
-    document.getElementById('editSecCourseTerm').value = sec.course_code + ' · ' + sec.credits + ' tín chỉ  |  ' + sec.semester_label;
+    document.getElementById('editSecIdHidden').value = sec.id;
+    document.getElementById('editSecSubHidden').value = sub;
+    document.getElementById('editSecCourseTermHidden').value = courseTerm;
+    document.getElementById('editSecSubtitle').textContent = sub;
+    document.getElementById('editSecCourseTerm').value = courseTerm;
     document.getElementById('editSecLecturer').value = sec.lecturer_id ? String(sec.lecturer_id) : '';
     ensureOption(document.getElementById('editSecSchedule'), sec.schedule_text);
     ensureOption(document.getElementById('editSecRoom'), sec.room);
@@ -552,8 +582,12 @@
 
   function openSectionAssign(sec) {
     activeSection = sec;
+    const sub = sec.subtitle || (sec.section_code + ' · Chọn phương án không trùng lịch');
     document.getElementById('assignSectionForm').action = '/admin/lop-hoc-phan/' + sec.id + '/phan-cong';
-    document.getElementById('assignSecSubtitle').textContent = sec.section_code + ' · Chọn phương án không trùng lịch';
+    document.getElementById('assignSecIdHidden').value = sec.id;
+    document.getElementById('assignSecSemesterHidden').value = sec.semester_id ?? '';
+    document.getElementById('assignSecSubHidden').value = sub;
+    document.getElementById('assignSecSubtitle').textContent = sub;
     document.getElementById('assignSecLecturer').value = sec.lecturer_id ? String(sec.lecturer_id) : '';
     ensureOption(document.getElementById('assignSecSchedule'), sec.schedule_text);
     ensureOption(document.getElementById('assignSecRoom'), sec.room);
@@ -598,5 +632,29 @@
       }
     });
   });
+
+  @if($errors->any() && old('_modal') === 'create')
+    openCreateSectionModal();
+  @elseif($errors->any() && old('_modal') === 'edit' && old('_edit_id'))
+    openSectionEdit({
+      id: Number(@json(old('_edit_id'))),
+      subtitle: @json(old('_subtitle', '')),
+      course_term: @json(old('_course_term', '')),
+      lecturer_id: @json(old('lecturer_id', '')),
+      schedule_text: @json(old('schedule_text', '')),
+      room: @json(old('room', '')),
+      capacity: @json(old('capacity', 40)),
+      status: @json(old('status', 'Đang mở')),
+    });
+  @elseif($errors->any() && old('_modal') === 'assign' && old('_edit_id'))
+    openSectionAssign({
+      id: Number(@json(old('_edit_id'))),
+      semester_id: Number(@json(old('_semester_id', 0))),
+      subtitle: @json(old('_subtitle', '')),
+      lecturer_id: @json(old('lecturer_id', '')),
+      schedule_text: @json(old('schedule_text', '')),
+      room: @json(old('room', '')),
+    });
+  @endif
 </script>
 @endpush

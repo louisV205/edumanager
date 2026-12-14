@@ -1,11 +1,11 @@
-@extends('layouts.admin')
+@extends('layouts.admin-preview')
 
-@section('title', 'EduManager — Hồ sơ Quản trị viên')
+@section('title', 'Hồ sơ Quản trị viên')
 
-@section('sidebar_note')
-<strong>Hồ sơ quản trị viên</strong>
-<p>Quản lý thông tin tài khoản và bảo mật đăng nhập Phòng Đào tạo.</p>
-@endsection
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
+<style>.sidebar { display: block; }</style>
+@endpush
 
 @section('content')
   <div class="breadcrumb">

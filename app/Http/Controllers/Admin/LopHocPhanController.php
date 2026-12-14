@@ -89,7 +89,6 @@ class LopHocPhanController extends Controller
         $sections = $paginator->getCollection()->map($mapSection)->all();
 
         $allSections = SectionSchedule::join('course_sections as sections', 'sections.id', '=', 'section_schedules.section_id')
-            ->whereIn('sections.semester_id', $paginator->getCollection()->pluck('semester_id'))
             ->get(['sections.id', 'sections.semester_id', 'sections.lecturer_id', 'sections.section_code',
                 'day_of_week_text', 'start_period', 'end_period', 'room'])
             ->map(fn ($slot) => [

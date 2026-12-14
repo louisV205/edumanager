@@ -165,7 +165,11 @@ body:has(.edu-cal) main { width: auto; }
   .lc-modal header h2 { flex: 1; }
 }
 @media print {
+  @page { size: landscape; margin: 12mm; }
+  body:has(.edu-cal) { background: #fff; }
+  body:has(.edu-cal) .layout { display: block; min-height: 0; }
+  body:has(.edu-cal) main { padding: 0; margin: 0; width: 100%; }
   .sidebar, .topbar, .lc-actions, .lc-tabs, .lc-foot, .lc-hit { display: none !important; }
   .lc-board { overflow: visible; box-shadow: none; }
-  .lc-event { break-inside: avoid; }
+  .lc-event { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

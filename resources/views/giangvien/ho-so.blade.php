@@ -10,23 +10,15 @@
 @section('content')
   <!-- Breadcrumb -->
   <div class="breadcrumb">
-    <a href="{{ route('giangvien.dashboard') }}">Giảng viên</a>
-    <span>/</span>
-    <span class="active">Hồ sơ cá nhân</span>
+    <a href="{{ route('giangvien.dashboard') }}" style="color: inherit; text-decoration: none;">Giảng viên</a>
+    &nbsp; / &nbsp;<b>Hồ sơ cá nhân</b>
   </div>
 
-  @if(session('success'))
-    <div style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 12px 16px; border-radius: 8px; margin-top: 12px; font-size: 13.5px; display: flex; align-items: center; justify-content: space-between;">
-      <span>✓ {{ session('success') }}</span>
-      <button onclick="this.parentElement.remove()" style="background:none; border:none; color:#065f46; cursor:pointer; font-size:16px;">&times;</button>
-    </div>
-  @endif
-
   <!-- Header Title & Action -->
-  <div class="page-header" style="margin-top: 14px;">
+  <section class="page-heading">
     <div>
-      <h1 class="page-title">Hồ sơ cá nhân</h1>
-      <p class="page-subtitle">Xem thông tin cá nhân, liên hệ và thông tin công tác.</p>
+      <h1>Hồ sơ cá nhân</h1>
+      <p class="subtitle">Xem thông tin cá nhân, liên hệ và thông tin công tác.</p>
     </div>
     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
       <button type="button" class="btn-subtle" onclick="openChangePasswordModal()" style="display: inline-flex; align-items: center; gap: 8px; color: #17324d; border: 1px solid #cbd5e1; background: #ffffff; font-weight: 500;">
@@ -36,7 +28,14 @@
         <span style="color: #1d4ed8; font-size: 15px;">✎</span> Chỉnh sửa thông tin liên hệ
       </button>
     </div>
-  </div>
+  </section>
+
+  @if(session('success'))
+    <div class="alert-toast success">
+      <span>✓&nbsp; {{ session('success') }}</span>
+      <button type="button" onclick="this.parentElement.style.display='none'" style="background: none; border: none; font-size: 14px; cursor: pointer; color: inherit;">✕</button>
+    </div>
+  @endif
 
   <!-- Profile Summary Banner (Hero Card) -->
   <div class="profile-banner">

@@ -36,7 +36,9 @@ trait InteractsWithLecturerContext
         }
 
         $semesterBadge = $activeSemester
-            ? $activeSemester->semester_name.' · '.$activeSemester->academic_year
+            ? (preg_match('/\d{4}/', (string) $activeSemester->semester_name)
+                ? $activeSemester->semester_name
+                : $activeSemester->semester_name.' · '.$activeSemester->academic_year)
             : 'Chưa có học kỳ';
 
         return [$semesters, $activeSemester, $semesterBadge];

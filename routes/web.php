@@ -103,7 +103,7 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::patch('/hoc-phi/giao-dich/{payment}', [AdminFees::class, 'review'])->whereNumber('payment')->name('hocphi.review');
 
     Route::patch('/tai-khoan', [UserController::class, 'contact'])->name('contact');
-    Route::view('/tai-khoan', 'admin.ho-so')->name('hoso');
+    Route::view('/tai-khoan', 'admin.ho-so', ['screen' => 'tai-khoan'])->name('hoso');
 });
 
 // --- LUỒNG SINH VIÊN ---

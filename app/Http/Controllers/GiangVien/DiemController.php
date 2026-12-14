@@ -7,11 +7,14 @@ use App\Http\Controllers\GiangVien\Concerns\InteractsWithLecturerContext;
 use App\Models\CourseSection;
 use App\Models\Enrollment;
 use App\Models\Grade;
+use App\Services\CsvDownload;
 use App\Services\GradebookService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DiemController extends Controller
 {
@@ -20,7 +23,7 @@ class DiemController extends Controller
     /**
      * Hiển thị bảng nhập điểm thành phần từ MySQL
      */
-    public function index(Request $request)
+    public function index(Request $request): View|RedirectResponse|StreamedResponse
     {
         $lecturer = $this->resolveLecturer();
         $header = $this->buildHeaderContext($lecturer, $request);
@@ -50,7 +53,11 @@ class DiemController extends Controller
             : $mySections->first();
 
         if ($requestedCode && ! $foundSection) {
-            return redirect()->route('giangvien.lophocphan')->withErrors(['section' => 'Lớp không thuộc học kỳ hoặc phân công hiện tại.']);
+            if ($request->filled('semester_id')) {
+                $foundSection = $mySections->first();
+            } else {
+                return redirect()->route('giangvien.lophocphan')->withErrors(['section' => 'Lớp không thuộc học kỳ hoặc phân công hiện tại.']);
+            }
         }
 
         $selectedCode = $foundSection?->section_code ?? '';
@@ -130,6 +137,7 @@ class DiemController extends Controller
                     'final_exam' => $fin,
                     'final_score' => $g && $g->final_score !== null ? number_format((float) $g->final_score, 2) : '—',
                     'letter_grade' => $g?->letter_grade ?? '—',
+                    'result_text' => ($g && $g->final_score !== null) ? ($g->passed() ? 'Đạt' : 'Không đạt') : 'Chưa đủ điểm',
                     'is_locked' => (bool) ($g?->is_locked ?? false),
                     'status' => $status,
                     'status_text' => $statusText,
@@ -158,6 +166,29 @@ class DiemController extends Controller
             $students = array_values(array_filter($students, fn ($s) => $s['status'] !== 'saved'));
         } elseif ($statusFilter === 'Đã có điểm thành phần') {
             $students = array_values(array_filter($students, fn ($s) => $s['status'] === 'saved'));
+        }
+
+        if ($request->query('export') === 'csv' && $foundSection) {
+            $filename = 'bang-diem-'.strtolower($selectedCode).'.csv';
+
+            return CsvDownload::make($filename, [
+                'STT', 'Mã sinh viên', 'Họ và tên', 'Mã lớp', 'Học phần',
+                'Chuyên cần', 'Giữa kỳ', 'Cuối kỳ', 'Tổng kết (Hệ 10)',
+                'Điểm chữ', 'Kết quả', 'Trạng thái bảng điểm',
+            ], array_map(fn (array $s) => [
+                $s['stt'],
+                $s['student_code'],
+                $s['student_name'],
+                $selectedCode,
+                $currentClass['course'],
+                $s['attendance'],
+                $s['midterm'],
+                $s['final_exam'],
+                $s['final_score'] === '—' ? '' : $s['final_score'],
+                $s['letter_grade'] === '—' ? '' : $s['letter_grade'],
+                $s['result_text'],
+                $currentClass['status'] ?? 'Chưa nhập',
+            ], $students));
         }
 
         $page = max(1, $request->integer('page', 1));
