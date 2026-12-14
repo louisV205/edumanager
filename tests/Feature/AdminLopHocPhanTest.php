@@ -18,15 +18,21 @@ class AdminLopHocPhanTest extends TestCase
     use RefreshDatabase;
 
     protected Semester $semester;
+
     protected Course $course;
+
     protected Lecturer $lecturer1;
+
     protected Lecturer $lecturer2;
+
     protected CourseSection $section1;
+
     protected CourseSection $section2;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'username' => 'admin', 'is_active' => true]));
 
         $role = Role::create(['name' => 'giang_vien', 'display_name' => 'Giảng viên']);
 
@@ -88,7 +94,7 @@ class AdminLopHocPhanTest extends TestCase
         $search->assertSee('WEB302.01');
         $search->assertSee('Tổng: <strong>1 lớp</strong>', false);
 
-        $status = $this->get('/admin/lop-hoc-phan?status=' . urlencode('Sắp mở'));
+        $status = $this->get('/admin/lop-hoc-phan?status='.urlencode('Sắp mở'));
         $status->assertStatus(200);
         $status->assertSee('WEB302.02');
         $status->assertSee('Tổng: <strong>1 lớp</strong>', false);
@@ -125,7 +131,7 @@ class AdminLopHocPhanTest extends TestCase
         $this->assertDatabaseHas('course_sections', ['section_code' => 'WEB302.03']);
 
         // Phân công giảng viên 2 sang Thứ Sáu Tiết 1-3 cho section2
-        $assign = $this->post('/admin/lop-hoc-phan/' . $this->section2->id . '/phan-cong', [
+        $assign = $this->post('/admin/lop-hoc-phan/'.$this->section2->id.'/phan-cong', [
             'lecturer_id' => $this->lecturer2->id,
             'schedule_text' => 'Thứ Sáu · Tiết 1–3',
             'room' => 'Phòng C1-204',
@@ -137,7 +143,7 @@ class AdminLopHocPhanTest extends TestCase
         ]);
 
         // Xóa section2 (chưa có SV đăng ký)
-        $delete = $this->delete('/admin/lop-hoc-phan/' . $this->section2->id);
+        $delete = $this->delete('/admin/lop-hoc-phan/'.$this->section2->id);
         $delete->assertRedirect(route('admin.lophocphan'));
         $this->assertDatabaseMissing('course_sections', ['id' => $this->section2->id]);
     }

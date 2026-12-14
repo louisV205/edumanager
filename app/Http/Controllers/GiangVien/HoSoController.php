@@ -4,8 +4,10 @@ namespace App\Http\Controllers\GiangVien;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\GiangVien\Concerns\InteractsWithLecturerContext;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class HoSoController extends Controller
@@ -60,24 +62,25 @@ class HoSoController extends Controller
                 'max:255',
                 Rule::unique('users', 'email')->ignore($user?->id),
             ],
-            'phone' => 'required|string|max:20',
+            'phone' => User::phoneRules(true),
             'office' => 'required|string|max:100',
         ], [
             'email.required' => 'Vui lòng nhập email công tác.',
             'email.email' => 'Định dạng email không hợp lệ.',
             'email.unique' => 'Email này đã được sử dụng bởi tài khoản khác.',
+            'phone.regex' => 'Số điện thoại không đúng định dạng.',
             'phone.required' => 'Vui lòng nhập số điện thoại.',
             'office.required' => 'Vui lòng nhập phòng làm việc.',
         ]);
 
-        $lecturer->office = trim($validated['office']);
-        $lecturer->save();
-
-        if ($user) {
-            $user->email = trim($validated['email']);
-            $user->phone = trim($validated['phone']);
+        DB::transaction(function () use ($lecturer, $user, $validated) {
+            $lecturer->update(['office' => $validated['office']]);
+            $user->fill(['email' => $validated['email'], 'phone' => $validated['phone']]);
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
             $user->save();
-        }
+        });
 
         return redirect()->route('giangvien.hoso')
             ->with('success', 'Thông tin liên hệ đã được cập nhật vào cơ sở dữ liệu!');

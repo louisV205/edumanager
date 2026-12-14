@@ -563,7 +563,7 @@
          class="icon-button notification-button"
          aria-label="Thông báo">
         ♧
-        <span class="notification-dot"></span>
+        @if (auth()->user()->hasUnreadNotifications())<span class="notification-dot"></span>@endif
       </a>
 
       <!-- CLICK AVATAR OR USER INFO TO OPEN PROFILE -->
@@ -892,7 +892,7 @@
           </div>
         </form>
       </dialog>
-      @if ($errors->any() || session('error'))
+      @if ($errors->hasAny(['email', 'phone', 'address']) || session('error'))
         <script>document.getElementById('contact-dialog').showModal();</script>
       @endif
     </main>

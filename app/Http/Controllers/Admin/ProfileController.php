@@ -174,7 +174,7 @@ class ProfileController extends Controller
         ]);
         $profile->save();
 
-        $account->fill(['email' => $values['email'], 'phone' => $values['phone'] ?? null]);
+        $account->fill(['name' => $values['name'], 'email' => $values['email'], 'phone' => $values['phone'] ?? null]);
         if ($account->isDirty('email')) {
             $account->email_verified_at = null;
         }
@@ -191,7 +191,7 @@ class ProfileController extends Controller
                 abort_unless($admin?->isAdmin() && $admin->is_active, 403, 'Bạn không có quyền quản trị.');
 
                 $account = $accounts->get($accountId);
-                if (!$account) {
+                if (! $account) {
                     throw ValidationException::withMessages(['user_id' => 'Không tìm thấy tài khoản liên kết.']);
                 }
 

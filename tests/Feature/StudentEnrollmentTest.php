@@ -228,6 +228,7 @@ class StudentEnrollmentTest extends TestCase
         $existingStudent = User::where('username', '22A10001')->firstOrFail();
         $admin = User::where('role', 'admin')->firstOrFail();
         $section = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $section->grades()->delete();
         $course = $section->course;
         $values = $course->only(['course_code', 'course_name', 'credits', 'course_type', 'department']);
         $this->actingAs($admin)->patchJson(route('admin.courses.update', $course), $values + ['status' => 'Ngừng sử dụng'])

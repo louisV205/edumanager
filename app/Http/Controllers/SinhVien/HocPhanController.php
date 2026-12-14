@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Services\CsvDownload;
 use App\Services\DangKyHocPhanService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,6 +50,7 @@ class HocPhanController extends Controller
             ->orderBy('section_code')->paginate(10)->withQueryString();
 
         $registered = $this->lopDaDangKy($student, $semester);
+        $gradedIds = $student->grades()->pluck('section_id')->all();
         $registeredIds = $registered->modelKeys();
         $creditTotal = $registered->sum(fn (CourseSection $section) => $section->course?->credits ?? 0);
         $period = RegistrationPeriod::where('semester_id', $semester?->id)->currentlyOpen()->orderBy('end_date')->orderBy('id')->first();
@@ -59,7 +61,7 @@ class HocPhanController extends Controller
 
         return view('sinhvien.dang-ky', compact(
             'student', 'semesters', 'semester', 'period', 'sections', 'keyword', 'department', 'credits',
-            'departments', 'creditOptions', 'registered', 'registeredIds', 'creditTotal'
+            'departments', 'creditOptions', 'registered', 'registeredIds', 'gradedIds', 'creditTotal'
         ));
     }
 
@@ -74,7 +76,7 @@ class HocPhanController extends Controller
             return $this->phanHoi($request, $section, 'Không thể lưu đăng ký. Vui lòng thử lại.', false);
         }
 
-        $response = $this->phanHoi($request, $section, 'Đã đăng ký lớp ' . $section->section_code . '.');
+        $response = $this->phanHoi($request, $section, 'Đã đăng ký lớp '.$section->section_code.'.');
         if ($response instanceof RedirectResponse) {
             $response->with('registered_schedule_url', route('sinhvien.thoikhoabieu', [
                 'semester_id' => $section->semester_id,
@@ -96,7 +98,7 @@ class HocPhanController extends Controller
             return $this->phanHoi($request, $section, 'Không thể hủy đăng ký. Vui lòng thử lại.', false);
         }
 
-        return $this->phanHoi($request, $section, 'Đã hủy đăng ký lớp ' . $section->section_code . '.');
+        return $this->phanHoi($request, $section, 'Đã hủy đăng ký lớp '.$section->section_code.'.');
     }
 
     public function schedule(Request $request): View|StreamedResponse
@@ -127,11 +129,11 @@ class HocPhanController extends Controller
         foreach ($classes as $section) {
             foreach ($section->schedules as $slot) {
                 $date = $days[$slot->day_of_week]['date'] ?? null;
-                if (!$date || !$termStart || !$termEnd || $date->toDateString() < $termStart || $date->toDateString() > $termEnd) {
+                if (! $date || ! $termStart || ! $termEnd || $date->toDateString() < $termStart || $date->toDateString() > $termEnd) {
                     continue;
                 }
                 $start = $date->setTimeFromTimeString($slot->start_time);
-                $row = $start->format('H:i') . '–' . $date->setTimeFromTimeString($slot->end_time)->format('H:i');
+                $row = $start->format('H:i').'–'.$date->setTimeFromTimeString($slot->end_time)->format('H:i');
                 $event = ['section' => $section, 'slot' => $slot, 'start' => $start];
                 $slots[$row][$slot->day_of_week][] = $event;
                 $events[] = $event;
@@ -170,7 +172,7 @@ class HocPhanController extends Controller
         return [$semesters, $selected];
     }
 
-    private function lopDaDangKy(Student $student, ?Semester $semester): \Illuminate\Database\Eloquent\Collection
+    private function lopDaDangKy(Student $student, ?Semester $semester): Collection
     {
         return $student->sections()->wherePivot('status', Enrollment::REGISTERED)
             ->where('course_sections.semester_id', $semester?->id)

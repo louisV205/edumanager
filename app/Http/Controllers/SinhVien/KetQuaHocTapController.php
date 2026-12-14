@@ -33,8 +33,7 @@ class KetQuaHocTapController extends Controller
             ->get()->keyBy('section_id');
 
         $query = $request->string('q')->trim()->limit(100, '')->toString();
-        $sections = $query === '' ? $registered : $registered->filter(fn (CourseSection $section) =>
-            mb_stripos($section->section_code, $query) !== false
+        $sections = $query === '' ? $registered : $registered->filter(fn (CourseSection $section) => mb_stripos($section->section_code, $query) !== false
             || mb_stripos($section->course?->course_code ?? '', $query) !== false
             || mb_stripos($section->course?->course_name ?? '', $query) !== false);
 
@@ -49,7 +48,7 @@ class KetQuaHocTapController extends Controller
                 return [
                     $section->section_code, $section->course?->course_name, $section->course?->credits,
                     $grade->attendance_score, $grade->midterm_score, $grade->final_exam_score, $grade->final_score,
-                    $grade->gpa_score, $grade->letter_grade, $grade->final_score >= 4 ? 'Đạt' : 'Không đạt',
+                    $grade->gpa_score, $grade->letter_grade, $grade->passed() ? 'Đạt' : 'Không đạt',
                 ];
             }));
         }
@@ -57,7 +56,7 @@ class KetQuaHocTapController extends Controller
         $creditTotal = $registered->sum(fn (CourseSection $section) => $section->course?->credits ?? 0);
         $publishedCredits = $registered->whereIn('id', $grades->keys())
             ->sum(fn (CourseSection $section) => $section->course?->credits ?? 0);
-        $passedIds = $grades->filter(fn ($grade) => $grade->final_score >= 4)->keys();
+        $passedIds = $grades->filter(fn ($grade) => $grade->passed())->keys();
         $passedCredits = $registered->whereIn('id', $passedIds)->sum(fn (CourseSection $section) => $section->course?->credits ?? 0);
 
         return view('sinhvien.ket-qua', compact(

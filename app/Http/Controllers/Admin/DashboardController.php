@@ -40,9 +40,7 @@ class DashboardController extends Controller
             : ($semesters->firstWhere('is_active', true) ?? $semesters->first());
         $periods = RegistrationPeriod::where('semester_id', $selected?->id);
         $gateOpen = RegistrationPeriod::gateIsOpen();
-        $receiving = $gateOpen && $periods->get()->contains(
-            fn (RegistrationPeriod $period) => $period->isOpen(true),
-        );
+        $receiving = (clone $periods)->currentlyOpen($gateOpen)->exists();
 
         return [
             'semester' => $selected ? [

@@ -27,7 +27,7 @@ class CourseController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $query = Course::query();
+        $query = Course::with('prerequisites');
         if (filled($filters['q'] ?? null)) {
             $keyword = '%'.$filters['q'].'%';
             $query->where(fn ($search) => $search->whereLike('course_code', $keyword)->orWhereLike('course_name', $keyword));
@@ -95,12 +95,45 @@ class CourseController extends Controller
             throw ValidationException::withMessages(['course_code' => 'Mã môn học đã được sử dụng.']);
         }
 
-        if (array_key_exists('course_type', $values) || !$course->exists) {
+        if (array_key_exists('course_type', $values) || ! $course->exists) {
             $values['course_type'] = $values['course_type'] ?? 'Học phần chuyên ngành';
         }
-        $course->fill($values)->save();
+        if ($course->exists && (int) $values['credits'] !== (int) $course->credits
+            && $course->sections()->where(fn ($q) => $q->has('enrollments')->orHas('grades'))->exists()) {
+            throw ValidationException::withMessages(['credits' => 'Môn đã có đăng ký hoặc điểm. Hãy tạo mã môn mới khi đổi số tín chỉ.']);
+        }
+
+        if (empty($values['department'])) {
+            unset($values['department']);
+        }
+        $course->fill(collect($values)->except('prerequisites')->all())->save();
+        if (array_key_exists('prerequisites', $values)) {
+            $this->syncPrerequisites($course, $values['prerequisites']);
+        }
 
         return $course;
+    }
+
+    private function syncPrerequisites(Course $course, ?string $input): void
+    {
+        $codes = collect(explode(',', strtoupper((string) $input)))->map(fn ($code) => trim($code))->filter()->unique();
+        $ids = Course::whereIn('course_code', $codes)->pluck('id');
+        if ($ids->count() !== $codes->count()) {
+            throw ValidationException::withMessages(['prerequisites' => 'Có mã môn tiên quyết không tồn tại.']);
+        }
+
+        // Kiểm tra cả các môn tiên quyết gián tiếp trước khi lưu.
+        $next = $ids;
+        $checked = collect();
+        while ($next->isNotEmpty()) {
+            if ($next->contains($course->id)) {
+                throw ValidationException::withMessages(['prerequisites' => 'Các môn tiên quyết tạo thành vòng lặp.']);
+            }
+            $checked = $checked->merge($next);
+            $next = DB::table('course_prerequisites')->whereIn('course_id', $next)
+                ->pluck('prerequisite_course_id')->diff($checked)->unique();
+        }
+        $course->prerequisites()->sync($ids);
     }
 
     private function write(Request $request, ?Course $course, Closure $operation): Course
@@ -141,6 +174,8 @@ class CourseController extends Controller
             'course_name' => $course->course_name,
             'credits' => (int) $course->credits,
             'course_type' => $course->course_type,
+            'department' => $course->department,
+            'prerequisites' => $course->prerequisites->pluck('course_code')->implode(', '),
             'status' => $course->status,
         ];
     }

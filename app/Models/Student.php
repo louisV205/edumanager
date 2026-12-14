@@ -31,6 +31,11 @@ class Student extends Model
         'gpa' => 'float',
     ];
 
+    public function canEnroll(): bool
+    {
+        return in_array($this->status, ['Đang học', 'Đang theo học'], true);
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -44,8 +49,8 @@ class Student extends Model
     public function sections()
     {
         return $this->belongsToMany(CourseSection::class, 'enrollments', 'student_id', 'section_id')
-                    ->withPivot('status', 'registered_at', 'canceled_at')
-                    ->withTimestamps();
+            ->withPivot('status', 'registered_at', 'canceled_at')
+            ->withTimestamps();
     }
 
     public function grades()

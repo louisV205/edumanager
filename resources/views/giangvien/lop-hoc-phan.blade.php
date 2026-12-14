@@ -3,6 +3,7 @@
 @section('title', 'EduManager — Lớp học phần của tôi')
 
 @section('content')
+  @error('section') <p role="alert">{{ $message }}</p> @enderror
   <!-- Breadcrumb với liên kết quay lại Dashboard -->
   <div class="breadcrumb">
     <a href="{{ route('giangvien.dashboard') }}" style="color: inherit; text-decoration: none;">Giảng viên</a>
@@ -46,15 +47,11 @@
           <span>⌕</span>
           <input type="search" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm mã lớp hoặc tên môn" />
         </label>
-        <select class="select-filter" aria-label="Chọn học kỳ">
-          <option selected>Học kỳ 1 · 2026–2027</option>
-          <option>Học kỳ 2 · 2025–2026</option>
-        </select>
+
         <select class="select-filter" name="status" onchange="this.form.submit()" aria-label="Lọc tình trạng nhập điểm">
-          <option value="Tất cả tình trạng" {{ request('status') == 'Tất cả tình trạng' ? 'selected' : '' }}>Tất cả tình trạng</option>
-          <option value="Chưa nhập" {{ request('status') == 'Chưa nhập' ? 'selected' : '' }}>Chưa nhập</option>
-          <option value="Đang nhập" {{ request('status') == 'Đang nhập' ? 'selected' : '' }}>Đang nhập</option>
-          <option value="Đã hoàn tất" {{ request('status') == 'Đã hoàn tất' ? 'selected' : '' }}>Đã hoàn tất</option>
+          @foreach(['Tất cả tình trạng', 'Chưa nhập', 'Đang nhập', 'Đã hoàn tất', 'Đã công bố', 'Đã khóa'] as $status)
+            <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>
+          @endforeach
         </select>
       </div>
     </section>
@@ -86,7 +83,7 @@
               <div class="schedule-room">{{ $lop['year'] }}</div>
             </td>
             <td>
-              <a href="{{ route('giangvien.thoikhoabieu', ['section' => $lop['class_code']]) }}" 
+              <a href="{{ route('giangvien.thoikhoabieu', ['section' => $lop['class_code']]) }}"
                  title="Xem lớp {{ $lop['class_code'] }} trên Thời khóa biểu tuần" 
                  style="text-decoration: none; color: inherit; display: block;">
                 <div class="schedule-day" style="color: #245b8f; font-weight: 500;">{{ $lop['schedule_day'] }} ↗</div>
@@ -98,7 +95,7 @@
               <div class="enrollment-label">sinh viên</div>
             </td>
             <td>
-              <a href="{{ url('/giang-vien/nhap-diem?section=' . $lop['class_code']) }}" 
+              <a href="{{ route('giangvien.nhapdiem', ['section' => $lop['class_code']]) }}"
                  style="text-decoration: none; color: inherit; display: block;" 
                  title="Bấm để mở sổ nhập điểm lớp {{ $lop['class_code'] }}">
                 <div class="grade-top">
@@ -111,7 +108,7 @@
               </a>
             </td>
             <td class="col-action">
-              <a href="{{ url('/giang-vien/nhap-diem?section=' . $lop['class_code']) }}" class="row-menu" title="Mở sổ nhập điểm cho lớp {{ $lop['class_code'] }}">···</a>
+              <a href="{{ route('giangvien.nhapdiem', ['section' => $lop['class_code']]) }}" class="row-menu" title="Mở sổ nhập điểm cho lớp {{ $lop['class_code'] }}">···</a>
             </td>
           </tr>
         @empty
@@ -125,12 +122,14 @@
     </table>
 
     <div class="table-footer">
-      <span>Hiển thị {{ count($danhSachLop) }} lớp học phần được phân công</span>
-      <div class="pagination">
-        <button class="page-button" aria-label="Trang trước" disabled style="opacity: 0.5;">‹</button>
-        <button class="page-button active">1</button>
-        <button class="page-button" aria-label="Trang sau" disabled style="opacity: 0.5;">›</button>
-      </div>
+      <span>Hiển thị {{ $sections->firstItem() ?? 0 }}–{{ $sections->lastItem() ?? 0 }} trong {{ $sections->total() }} lớp</span>
+      @if($sections->hasPages())
+        <nav class="pagination" aria-label="Phân trang lớp học phần">
+          @if($sections->previousPageUrl())<a href="{{ $sections->previousPageUrl() }}">Trang trước</a>@endif
+          <span>{{ $sections->currentPage() }} / {{ $sections->lastPage() }}</span>
+          @if($sections->nextPageUrl())<a href="{{ $sections->nextPageUrl() }}">Trang sau</a>@endif
+        </nav>
+      @endif
     </div>
   </section>
 

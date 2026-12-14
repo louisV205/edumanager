@@ -7,6 +7,7 @@ use App\Models\CourseSection;
 use App\Models\Enrollment;
 use App\Models\RegistrationPeriod;
 use App\Models\SectionSchedule;
+use App\Models\Semester;
 use App\Models\Student;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,10 @@ class DangKyHocPhanService
             $enrollment = $student->enrollments()->firstOrNew(['section_id' => $section->id]);
             if ($enrollment->status === Enrollment::REGISTERED) {
                 throw ValidationException::withMessages(['hoc_phan' => 'Bạn đã đăng ký lớp học phần này.']);
+            }
+
+            if ($section->rosterClosed() || $section->grades()->where('student_id', $student->id)->exists()) {
+                throw ValidationException::withMessages(['hoc_phan' => 'Lớp đã chốt danh sách hoặc bạn đã có điểm.']);
             }
 
             $occupied = $section->enrollments()->registered()->count();
@@ -73,10 +78,13 @@ class DangKyHocPhanService
             $this->dotDangMo($section);
 
             $enrollment = $student->enrollments()->registered()->where('section_id', $section->id)->first();
-            if (!$enrollment) {
+            if (! $enrollment) {
                 throw ValidationException::withMessages(['hoc_phan' => 'Bạn chưa đăng ký lớp học phần này.']);
             }
 
+            if ($section->rosterClosed() || $section->grades()->where('student_id', $student->id)->exists()) {
+                throw ValidationException::withMessages(['hoc_phan' => 'Không thể hủy lớp đã chốt danh sách hoặc đã có điểm.']);
+            }
             $enrollment->update(['status' => Enrollment::CANCELED, 'canceled_at' => now()]);
             $section->update(['current_enrollment' => $section->enrollments()->registered()->count()]);
         }, 3);
@@ -89,7 +97,12 @@ class DangKyHocPhanService
             DB::table('students')->where('id', $student->id)->update(['id' => DB::raw('id')]);
         }
 
-        Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
+        $student = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
+        if (! $student->canEnroll()) {
+            throw ValidationException::withMessages(['hoc_phan' => 'Tình trạng học vụ hiện tại chỉ cho phép xem.']);
+        }
+
+        Semester::whereHas('sections', fn ($q) => $q->whereKey($sectionId))->sharedLock()->firstOrFail();
 
         return CourseSection::whereKey($sectionId)->lockForUpdate()->firstOrFail();
     }
@@ -104,7 +117,7 @@ class DangKyHocPhanService
             ->sharedLock()
             ->first();
 
-        if (!$period) {
+        if (! $period) {
             throw ValidationException::withMessages(['hoc_phan' => 'Học kỳ này hiện không trong thời gian đăng ký hoặc hủy học phần.']);
         }
 
@@ -118,11 +131,11 @@ class DangKyHocPhanService
             return;
         }
 
-        $passedSectionIds = $student->grades()->complete()->where('final_score', '>=', 4)
+        $passedSectionIds = $student->grades()->complete()
             ->whereIn('section_id', $student->enrollments()->registered()->select('section_id'))
             ->whereHas('section', fn ($class) => $class->where('grade_status', CourseSection::GRADES_PUBLISHED)
                 ->whereIn('course_id', $prerequisites->modelKeys()))
-            ->pluck('section_id');
+            ->get()->filter(fn ($grade) => $grade->passed())->pluck('section_id');
         $passedCourseIds = CourseSection::whereKey($passedSectionIds)->pluck('course_id');
         $missing = $prerequisites->whereNotIn('id', $passedCourseIds)->pluck('course_code');
 

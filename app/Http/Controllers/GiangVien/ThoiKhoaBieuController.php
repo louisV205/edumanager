@@ -23,11 +23,11 @@ class ThoiKhoaBieuController extends Controller
 
         // Tính tuần đang xem (?week=0 là tuần hiện tại, -1 tuần trước, +1 tuần sau)
         $weekOffset = (int) $request->query('week', 0);
-        $monday = Carbon::now()->startOfWeek(Carbon::MONDAY)->addWeeks($weekOffset);
+        $monday = Carbon::now('Asia/Ho_Chi_Minh')->startOfWeek(Carbon::MONDAY)->addWeeks($weekOffset);
         $sunday = $monday->copy()->endOfWeek(Carbon::SUNDAY);
-        $today = Carbon::today();
+        $today = Carbon::today('Asia/Ho_Chi_Minh');
 
-        $weekRange = $monday->format('d') . ' – ' . $sunday->format('d') . ' tháng ' . $sunday->format('n') . ', ' . $sunday->format('Y');
+        $weekRange = $monday->format('d/m/Y').' – '.$sunday->format('d/m/Y');
 
         $dayNames = [
             2 => 'Thứ Hai',
@@ -39,7 +39,7 @@ class ThoiKhoaBieuController extends Controller
             8 => 'Chủ Nhật',
         ];
 
-        $weekDateSubtitle = 'Thứ Hai, ' . $monday->format('d/m') . ' – Chủ Nhật, ' . $sunday->format('d/m/Y');
+        $weekDateSubtitle = 'Thứ Hai, '.$monday->format('d/m').' – Chủ Nhật, '.$sunday->format('d/m/Y');
 
         $days = [];
         for ($dow = 2; $dow <= 8; $dow++) {
@@ -70,7 +70,7 @@ class ThoiKhoaBieuController extends Controller
 
         $filterClasses = $mySections->map(fn ($s) => [
             'code' => $s->section_code,
-            'label' => $s->section_code . ' · ' . ($s->course->course_name ?? 'Môn học'),
+            'label' => $s->section_code.' · '.($s->course->course_name ?? 'Môn học'),
         ])->all();
 
         $grid = [
@@ -91,6 +91,10 @@ class ThoiKhoaBieuController extends Controller
             }
 
             foreach ($sec->schedules as $sch) {
+                $date = $monday->copy()->addDays($sch->day_of_week - 2)->toDateString();
+                if ($date < $activeSemester->start_date->toDateString() || $date > $activeSemester->end_date->toDateString()) {
+                    continue;
+                }
                 $slotKey = 'ca1';
                 if ((int) $sch->start_period >= 7 || $sch->start_time >= '13:00') {
                     $slotKey = 'ca3';

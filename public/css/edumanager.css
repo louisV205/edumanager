@@ -2,7 +2,6 @@
 * { box-sizing: border-box; }
 body { 
   margin: 0; 
-  min-width: 1440px; 
   background: #f4f7fa; 
   color: #1f2937; 
   font: 14px/1.5 "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; 
@@ -58,7 +57,7 @@ a { text-decoration: none; color: inherit; }
 .sidebar-note p { margin: 6px 0 0; color: #5b6673; font-size: 11px; line-height: 1.6; }
 
 /* Main area */
-main { width: 1192px; min-width: 0; flex: 1; margin: 0 auto; padding: 30px 36px 42px; }
+main { width: 100%; min-width: 0; flex: 1; margin: 0 auto; padding: 30px 36px 42px; }
 .breadcrumb { margin-bottom: 13px; color: #7a8794; font-size: 12px; }
 .breadcrumb b { color: #245b8f; font-weight: 500; }
 .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
@@ -1205,7 +1204,47 @@ th:last-child, td:last-child { padding-right: 18px; }
   margin-top: 22px;
 }
 
+.table-wrap, .calendar-scroll, .semester-card { overflow-x: auto; }
+.week-header, .calendar-row { min-width: 870px; }
+.grade-table-card table, .semester-table { min-width: 840px; }
+.page-heading, .panel-heading, .filters, .filter-actions, .week-toolbar,
+.toolbar-actions, .grade-table-toolbar, .grade-table-actions, .bottom-action-bar,
+.action-buttons, .class-banner, .class-banner-meta, .semester-toolbar, .table-footer {
+  flex-wrap: wrap;
+}
+.admin-modal-card, .modal-card, .notice-popup-card {
+  width: min(100%, 100vw - 24px);
+  max-height: 90vh;
+  overflow-y: auto;
+}
 
+@media (max-width: 1100px) {
+  main { padding: 22px 18px; }
+  .sidebar { width: 204px; flex-basis: 204px; padding: 16px 8px; }
+  .dashboard-columns { display: block; }
+  .side-column { width: auto; }
+  .metric-row, .summary-row { flex-wrap: wrap; }
+  .metric-card, .summary-card { flex: 1 1 150px; }
+  .notice-layout { grid-template-columns: minmax(0, 1fr); }
+  .notice-detail-card { position: static; }
+  .table-wrap table { min-width: 680px; }
+}
 
-
-
+@media (max-width: 800px) {
+  .topbar { position: static; height: auto; padding: 12px; gap: 10px; flex-wrap: wrap; }
+  .top-actions { max-width: 100%; flex-wrap: wrap; gap: 8px; }
+  .top-actions form, .term-select, .semester-search, .semester-select,
+  .class-banner-select, .search-box, .filter-select { min-width: 0; max-width: 100%; }
+  .layout { display: block; }
+  .sidebar { width: 100%; padding: 6px 10px; }
+  .sidebar-note, .side-label { display: none; }
+  .nav { flex-direction: row; overflow-x: auto; }
+  .nav a { flex: none; }
+  main { padding: 18px 12px; }
+  h1 { font-size: 23px; }
+  .profile-banner, .profile-banner-left, .profile-banner-meta,
+  .notice-tabs, .week-navigation, .calendar-heading, .profile-card-header { flex-wrap: wrap; }
+  .profile-fields-2col, .create-notice-footer { grid-template-columns: 1fr; }
+  .profile-card, .profile-field-item, .profile-banner-left { min-width: 0; overflow-wrap: anywhere; }
+  .semester-toolbar-left, .grade-table-actions, .filter-actions { width: 100%; }
+}

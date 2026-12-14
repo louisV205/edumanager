@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -25,6 +28,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $response->assertRedirect('/sinhvien/dashboard');
+        $this->assertAuthenticatedAs(User::whereUsername('22A10001')->firstOrFail());
     }
 
     public function test_lecturer_login_redirects_to_lecturer_dashboard(): void
@@ -36,6 +40,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $response->assertRedirect(route('giangvien.dashboard'));
+        $this->assertAuthenticatedAs(User::whereUsername('GV00128')->firstOrFail());
     }
 
     public function test_invalid_login_fails(): void
@@ -56,54 +61,56 @@ class AuthenticationTest extends TestCase
         $response->assertSee('Gửi mã xác minh');
     }
 
-    public function test_forgot_password_submission_redirects_to_verify_code(): void
+    private function requestCode(): string
     {
-        $response = $this->post('/quen-mat-khau', [
-            'email' => 'nguyen.an@student.edumanager.edu.vn',
-        ]);
+        $this->seed();
+        $user = User::whereUsername('22A10001')->firstOrFail();
+        $this->post('/quen-mat-khau', ['email' => $user->email])->assertRedirect(route('password.verify'));
+        $message = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+        preg_match('/[0-9]{6}/', $message->getTextBody(), $match);
 
-        $response->assertRedirect(route('password.verify'));
-        $response->assertSessionHas('password_reset_email', 'nguyen.an@student.edumanager.edu.vn');
+        return $match[0];
     }
 
-    public function test_verify_code_page_and_submission_redirects_to_reset_password(): void
+    public function test_reset_requires_a_verified_code_and_consumes_it(): void
     {
-        $page = $this->withSession(['password_reset_email' => 'demo@gmail.com'])
-            ->get('/xac-minh-ma');
-
-        $page->assertStatus(200);
-        $page->assertSee('Kiểm tra email');
-        $page->assertSee('d•••••@gmail.com.');
-
-        $submit = $this->withSession([
-            'password_reset_email' => 'demo@gmail.com',
-            'password_reset_otp' => '123456',
-            'password_reset_expires_at' => now()->addMinutes(10)->timestamp,
-        ])->post('/xac-minh-ma', ['otp' => '123456']);
-
-        $submit->assertRedirect(route('password.reset'));
+        $code = $this->requestCode();
+        $user = User::whereUsername('22A10001')->firstOrFail();
+        $this->get('/xac-minh-ma')->assertOk()->assertSee('Kiểm tra email');
+        $this->post('/xac-minh-ma', ['otp' => '000000'])->assertSessionHasErrors('otp');
+        $this->post('/xac-minh-ma', ['otp' => $code])->assertRedirect(route('password.reset'));
+        $this->get('/tao-mat-khau-moi')->assertOk()->assertSee('Đổi mật khẩu');
+        $this->post('/tao-mat-khau-moi', [
+            'password' => 'NewPass123', 'password_confirmation' => 'NewPass123',
+        ])->assertRedirect(route('login'))->assertSessionMissing('password_reset');
+        $this->assertTrue(Hash::check('NewPass123', $user->fresh()->password));
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
     }
 
-    public function test_reset_password_page_and_submission_redirects_to_login(): void
+    public function test_unverified_or_expired_request_cannot_change_password(): void
     {
-        $page = $this->get('/tao-mat-khau-moi');
-        $page->assertStatus(200);
-        $page->assertSee('Tạo mật khẩu mới');
-        $page->assertSee('Đổi mật khẩu');
+        $this->get('/tao-mat-khau-moi')->assertRedirect(route('password.request'));
+        $code = $this->requestCode();
+        $this->post('/xac-minh-ma', ['otp' => $code])->assertRedirect(route('password.reset'));
+        $this->travel(10)->minutes();
+        $this->post('/tao-mat-khau-moi', ['password' => 'NewPass123', 'password_confirmation' => 'NewPass123'])
+            ->assertRedirect(route('password.request'));
+        $this->assertTrue(Hash::check('password', User::whereUsername('22A10001')->firstOrFail()->password));
+    }
 
-        $submit = $this->withSession(['password_reset_email' => 'nguyen.an@student.edumanager.edu.vn'])
-            ->post('/tao-mat-khau-moi', [
-                'password' => 'NewPass123',
-                'password_confirmation' => 'NewPass123',
-            ]);
-
-        $submit->assertRedirect(route('login'));
-        $submit->assertSessionHas('status');
+    public function test_resending_requires_a_new_verification(): void
+    {
+        $code = $this->requestCode();
+        $this->post('/xac-minh-ma', ['otp' => $code])->assertRedirect(route('password.reset'));
+        $this->post('/xac-minh-ma/gui-lai')->assertRedirect(route('password.verify'));
+        $this->get('/tao-mat-khau-moi')->assertRedirect(route('password.request'));
     }
 
     public function test_change_password_validates_old_password_and_format(): void
     {
-        // Sai mật khẩu hiện tại
+        $this->seed();
+        $admin = User::whereRole('admin')->firstOrFail();
+        $this->actingAs($admin);
         $wrongOld = $this->from('/giang-vien/ho-so')->post('/doi-mat-khau', [
             'current_password' => 'wrong_old_pass',
             'new_password' => 'NewPass123',
@@ -122,12 +129,13 @@ class AuthenticationTest extends TestCase
         $badFormat->assertSessionHasErrors('new_password');
 
         // Đổi mật khẩu hợp lệ
-        $valid = $this->from('/admin/ho-so')->post('/doi-mat-khau', [
+        $valid = $this->from('/admin/tai-khoan')->post('/doi-mat-khau', [
             'current_password' => 'password',
             'new_password' => 'SecurePass99',
             'new_password_confirmation' => 'SecurePass99',
         ]);
-        $valid->assertRedirect('/admin/ho-so');
+        $valid->assertRedirect('/admin/tai-khoan');
         $valid->assertSessionHas('password_success');
+        $this->assertTrue(Hash::check('SecurePass99', $admin->fresh()->password));
     }
 }

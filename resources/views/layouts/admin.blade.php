@@ -20,21 +20,14 @@
       </a>
 
       <div class="top-actions">
-        <select class="term-select" aria-label="Học kỳ">
-          <option selected>Học kỳ 1 · 2026–2027</option>
-          <option>Học kỳ 2 · 2026–2027</option>
-        </select>
-        <button class="icon-button" aria-label="Trợ giúp" title="Trợ giúp">?</button>
-        <a href="javascript:void(0)" class="icon-button notification-button" aria-label="Thông báo" title="Thông báo">
-          ♧<span class="notification-dot"></span>
-        </a>
-        <div class="profile">
-          <div class="avatar">{{ $userInitials ?? 'TH' }}</div>
+        <a href="{{ route('admin.thongbao') }}" class="icon-button" aria-label="Thông báo">♧</a>
+        <a href="{{ route('admin.hoso') }}" class="profile" style="color:inherit;text-decoration:none">
+          <div class="avatar">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</div>
           <div class="profile-info">
-            <div class="profile-name">{{ $userName ?? 'Trần Thu Hà' }}</div>
-            <span class="profile-id">{{ $userRoleLabel ?? 'Phòng Đào tạo · Quản trị viên' }}</span>
+            <div class="profile-name">{{ auth()->user()->name }}</div>
+            <span class="profile-id">Quản trị viên</span>
           </div>
-        </div>
+        </a>
         <a href="{{ route('logout') }}" class="icon-button" aria-label="Đăng xuất" title="Đăng xuất" style="text-decoration: none; color: #dc2626; font-size: 15px;">
           ⎋
         </a>

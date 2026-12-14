@@ -676,6 +676,8 @@
           @if ($unreadCount > 0)
             <form method="POST" action="{{ route($route . '.readall') }}">
               @csrf
+              <input type="hidden" name="tab" value="{{ $currentTab }}">
+              <input type="hidden" name="keyword" value="{{ $keyword }}">
               <button class="light-button" type="submit">Đánh dấu tất cả đã đọc</button>
             </form>
           @endif
@@ -722,7 +724,7 @@
                 <strong class="item-title">{{ $notice->title }}</strong>
                 @unless ($notice->pivot->is_read)<span class="unread-label">Chưa đọc</span>@endunless
               </div>
-              <div class="item-meta">{{ $notice->author?->name ?? 'Phòng Đào tạo' }} · {{ ($notice->published_at ?? $notice->created_at)?->format('d/m/Y H:i') }}</div>
+              <div class="item-meta">{{ $notice->author?->name ?? 'Phòng Đào tạo' }} · {{ ($notice->published_at ?? $notice->created_at)?->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</div>
               <p class="item-preview">{{ \Illuminate\Support\Str::limit($notice->content, 120) }}</p>
             </a>
           @empty
@@ -745,7 +747,7 @@
               <span class="sender-avatar">ĐT</span>
               <div><div class="sender-name">{{ $selectedNotice->author?->name ?? 'Phòng Đào tạo' }}</div><div class="sender-scope">Phòng Đào tạo</div></div>
             </div>
-            <div class="detail-time">{{ ($selectedNotice->published_at ?? $selectedNotice->created_at)?->format('d/m/Y · H:i') }}</div>
+            <div class="detail-time">{{ ($selectedNotice->published_at ?? $selectedNotice->created_at)?->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y · H:i') }}</div>
             <div class="detail-content" style="white-space: pre-line;">{{ $selectedNotice->content }}</div>
             @if ($selectedNotice->section)
               <div class="detail-callout">
@@ -757,6 +759,9 @@
               @unless ($selectedNotice->pivot->is_read)
                 <form method="POST" action="{{ route($route . '.read', $selectedNotice->id) }}">
                   @csrf
+                  <input type="hidden" name="tab" value="{{ $currentTab }}">
+                  <input type="hidden" name="keyword" value="{{ $keyword }}">
+                  <input type="hidden" name="page" value="{{ $notices->currentPage() }}">
                   <button class="primary-button" type="submit">Đánh dấu đã đọc</button>
                 </form>
               @else

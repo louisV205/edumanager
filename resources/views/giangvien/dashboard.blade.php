@@ -8,10 +8,10 @@
   <!-- Page Heading -->
   <section class="page-heading">
     <div>
-      <h1>Chào buổi sáng, {{ $userName }}</h1>
+      <h1>Xin chào, {{ $userName }}</h1>
       <p class="subtitle">Tổng quan lịch dạy, lớp học phần và công việc cần xử lý.</p>
     </div>
-    <span class="date-badge">Thứ Sáu, 20/11/2026</span>
+    <span class="date-badge">{{ now('Asia/Ho_Chi_Minh')->format('d/m/Y') }}</span>
   </section>
 
   <!-- 4 Metric Cards (KPI) -->
@@ -59,8 +59,8 @@
           <a class="text-link" href="{{ url('/giang-vien/thoi-khoa-bieu') }}">Xem thời khóa biểu&nbsp; →</a>
         </div>
 
-        @foreach($lichDaySapToi as $lich)
-          <a href="{{ route('giangvien.thoikhoabieu', ['section' => $lich['section_code']]) }}" 
+        @forelse($lichDaySapToi as $lich)
+          <a href="{{ route('giangvien.thoikhoabieu', ['section' => $lich['raw_code'], 'week' => $lich['week']]) }}"
              class="schedule-item" 
              style="text-decoration: none; color: inherit; cursor: pointer;"
              title="Bấm để xem lịch dạy lớp {{ $lich['section_code'] }} trên Thời khóa biểu">
@@ -78,7 +78,9 @@
             </div>
             <div class="schedule-time">{{ $lich['time'] }}</div>
           </a>
-        @endforeach
+        @empty
+          <p>Không còn buổi dạy trong học kỳ này.</p>
+        @endforelse
       </div>
 
       <!-- Quick Action Buttons -->
@@ -107,7 +109,7 @@
         </div>
 
         @foreach($lopCanNhap as $lop)
-          <a href="{{ url('/giang-vien/nhap-diem?section=' . $lop['code']) }}" 
+          <a href="{{ route('giangvien.nhapdiem', ['section' => $lop['raw_code']]) }}"
              class="task-row" 
              style="text-decoration: none; color: inherit; display: block; cursor: pointer;" 
              title="Bấm để mở sổ nhập điểm lớp {{ $lop['code'] }}">
@@ -146,27 +148,12 @@
               <div class="message-title">{{ $tb->title }}</div>
               <div class="message-text">{{ Str::limit($tb->content, 70) }}</div>
               <div class="message-date">
-                {{ $tb->published_at ? \Carbon\Carbon::parse($tb->published_at)->format('d/m/Y · H:i') : 'Hôm nay' }}
+                {{ $tb->published_at ? $tb->published_at->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y · H:i') : 'Hôm nay' }}
               </div>
             </div>
           </div>
         @empty
-          <div class="message-row">
-            <span class="message-icon">◉</span>
-            <div>
-              <div class="message-title">Kế hoạch khóa điểm học kỳ 1</div>
-              <div class="message-text">Vui lòng hoàn tất điểm thành phần trước thời hạn công bố.</div>
-              <div class="message-date">19/11/2026 · 15:10</div>
-            </div>
-          </div>
-          <div class="message-row">
-            <span class="message-icon">▤</span>
-            <div>
-              <div class="message-title">Lịch họp chuyên môn tuần tới</div>
-              <div class="message-text">Thông tin thời gian và nội dung họp đã được cập nhật.</div>
-              <div class="message-date">18/11/2026 · 09:20</div>
-            </div>
-          </div>
+          <p>Chưa có thông báo.</p>
         @endforelse
       </div>
     </div>

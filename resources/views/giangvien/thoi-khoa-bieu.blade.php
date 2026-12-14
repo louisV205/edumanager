@@ -28,14 +28,17 @@
     </div>
 
     <div class="toolbar-actions">
-      <select class="filter-select" aria-label="Lọc lớp học phần" onchange="location.href = this.value ? '{{ route('giangvien.thoikhoabieu') }}?section=' + this.value : '{{ route('giangvien.thoikhoabieu') }}'">
-        <option value="">Tất cả lớp được phân công</option>
-        @foreach($filterClasses as $fClass)
-          <option value="{{ $fClass['code'] }}" {{ ($selectedSection ?? '') == $fClass['code'] ? 'selected' : '' }}>
-            {{ $fClass['label'] }}
-          </option>
-        @endforeach
-      </select>
+      <form method="GET" action="{{ route('giangvien.thoikhoabieu') }}">
+        <input type="hidden" name="week" value="{{ $weekOffset }}">
+        <select class="filter-select" name="section" aria-label="Lọc lớp học phần" onchange="this.form.submit()">
+          <option value="">Tất cả lớp được phân công</option>
+          @foreach($filterClasses as $fClass)
+            <option value="{{ $fClass['code'] }}" @selected($selectedSection === $fClass['code'])>
+              {{ $fClass['label'] }}
+            </option>
+          @endforeach
+        </select>
+      </form>
       <button class="export-button" onclick="window.print()" title="In hoặc xuất file lịch dạy">
         ↓&nbsp; Xuất lịch
       </button>
@@ -78,7 +81,7 @@
             @endphp
             <div class="day-cell {{ $day['is_today'] ? 'today' : '' }}">
               @if($item)
-                <a href="{{ url('/giang-vien/nhap-diem?section=' . $item['section_code']) }}" 
+                <a href="{{ route('giangvien.nhapdiem', ['section' => $item['section_code']]) }}"
                    title="Bấm để mở sổ điểm lớp {{ $item['section_code'] }}" 
                    style="text-decoration: none; color: inherit; display: block; height: 100%;">
                   <div class="class-block {{ $item['color_class'] }}">

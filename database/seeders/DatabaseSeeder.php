@@ -38,7 +38,7 @@ class DatabaseSeeder extends Seeder
             'updated_at' => now(),
         ]);
 
-        $password = Hash::make('password'); // mật khẩu mặc định: password (hoặc 123456)
+        $password = Hash::make('password');
 
         // 2. USERS
         // Admin
@@ -303,7 +303,7 @@ class DatabaseSeeder extends Seeder
             'lecturer_id' => $gv1Id,
             'section_code' => 'WEB302.01',
             'capacity' => 40,
-            'current_enrollment' => 18,
+            'current_enrollment' => 1,
             'status' => 'Đang mở',
             'grade_status' => 'Đang nhập',
             'created_at' => now(),
@@ -317,7 +317,7 @@ class DatabaseSeeder extends Seeder
             'lecturer_id' => $gv2Id,
             'section_code' => 'DBI202.02',
             'capacity' => 35,
-            'current_enrollment' => 9,
+            'current_enrollment' => 1,
             'status' => 'Đang mở',
             'grade_status' => 'Đang nhập',
             'created_at' => now(),
@@ -331,7 +331,7 @@ class DatabaseSeeder extends Seeder
             'lecturer_id' => $gv1Id,
             'section_code' => 'UXD201.01',
             'capacity' => 30,
-            'current_enrollment' => 4,
+            'current_enrollment' => 1,
             'status' => 'Đang mở',
             'grade_status' => 'Chưa nhập',
             'created_at' => now(),
@@ -345,7 +345,7 @@ class DatabaseSeeder extends Seeder
             'lecturer_id' => $gv2Id,
             'section_code' => 'ENG301.03',
             'capacity' => 35,
-            'current_enrollment' => 22,
+            'current_enrollment' => 1,
             'status' => 'Đang mở',
             'grade_status' => 'Đã hoàn tất',
             'created_at' => now(),

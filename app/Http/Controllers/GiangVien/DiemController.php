@@ -7,7 +7,10 @@ use App\Http\Controllers\GiangVien\Concerns\InteractsWithLecturerContext;
 use App\Models\CourseSection;
 use App\Models\Enrollment;
 use App\Models\Grade;
+use App\Services\GradebookService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class DiemController extends Controller
 {
@@ -34,7 +37,7 @@ class DiemController extends Controller
         $classList = $mySections->map(fn ($s) => [
             'id' => $s->id,
             'code' => $s->section_code,
-            'name' => $s->section_code . ' · ' . ($s->course->course_name ?? 'Môn học'),
+            'name' => $s->section_code.' · '.($s->course->course_name ?? 'Môn học'),
             'course' => $s->course->course_name ?? 'Môn học',
             'room' => $s->schedules->first()->room ?? 'Chưa xếp phòng',
             'count' => $s->current_enrollment,
@@ -42,18 +45,23 @@ class DiemController extends Controller
 
         $requestedCode = $request->query('section');
         $foundSection = $requestedCode
-            ? ($mySections->firstWhere('section_code', $requestedCode) ?? $mySections->first())
+            ? $mySections->firstWhere('section_code', $requestedCode)
             : $mySections->first();
+
+        if ($requestedCode && ! $foundSection) {
+            return redirect()->route('giangvien.lophocphan')->withErrors(['section' => 'Lớp không thuộc học kỳ hoặc phân công hiện tại.']);
+        }
 
         $selectedCode = $foundSection?->section_code ?? '';
         $currentClass = [
             'id' => $foundSection?->id ?? 0,
             'code' => $selectedCode,
-            'name' => $foundSection ? ($foundSection->section_code . ' · ' . ($foundSection->course->course_name ?? 'Môn học')) : 'Chưa có lớp học phần',
+            'name' => $foundSection ? ($foundSection->section_code.' · '.($foundSection->course->course_name ?? 'Môn học')) : 'Chưa có lớp học phần',
             'course' => $foundSection?->course?->course_name ?? 'Chưa có lớp',
             'room' => $foundSection?->schedules->first()?->room ?? '—',
             'count' => $foundSection?->current_enrollment ?? 0,
-            'is_locked' => $foundSection?->grade_status === 'Đã khóa',
+            'is_locked' => ! $foundSection || $foundSection->gradesLocked() || $lecturer->status !== 'Đang công tác',
+            'status' => $foundSection?->grade_status,
         ];
 
         $students = [];
@@ -78,12 +86,12 @@ class DiemController extends Controller
 
             foreach ($enrollments as $idx => $enr) {
                 $sv = $enr->student;
-                if (!$sv) {
+                if (! $sv) {
                     continue;
                 }
 
                 $g = $dbGrades->get($sv->id);
-                if ($g && $g->updated_at && (!$latestUpdatedAt || $g->updated_at->greaterThan($latestUpdatedAt))) {
+                if ($g && $g->updated_at && (! $latestUpdatedAt || $g->updated_at->greaterThan($latestUpdatedAt))) {
                     $latestUpdatedAt = $g->updated_at;
                 }
 
@@ -91,15 +99,15 @@ class DiemController extends Controller
                 $mid = $g && $g->midterm_score !== null ? (string) (float) $g->midterm_score : '';
                 $fin = $g && $g->final_exam_score !== null ? (string) (float) $g->final_exam_score : '';
 
-                $hasAll = ($att !== '' && $mid !== '' && $fin !== '');
+                $hasAll = $att !== '' && $mid !== '' && $fin !== '' && $g->final_score !== null;
                 $hasNone = ($att === '' && $mid === '' && $fin === '');
 
                 if ($hasAll) {
                     $countGraded++;
                     $status = 'saved';
                     $statusText = $g->is_locked ? '🔒 Đã khóa' : '✓ Đã lưu';
-                    $statusTime = $g->updated_at ? $g->updated_at->format('d/m/Y · H:i') : '';
-                } elseif (!$hasNone) {
+                    $statusTime = $g->updated_at ? $g->updated_at->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y · H:i') : '';
+                } elseif (! $hasNone) {
                     $countMissing++;
                     $status = 'missing';
                     $statusText = 'Chưa đủ điểm';
@@ -129,10 +137,10 @@ class DiemController extends Controller
             }
         }
 
-        $gradedStudents = $countGraded . ' / ' . $totalStudents;
+        $gradedStudents = $countGraded.' / '.$totalStudents;
         $missingStudents = $countMissing;
         $gradeScale = '0–10';
-        $lastSavedText = $latestUpdatedAt ? $latestUpdatedAt->format('d/m/Y · H:i') : 'Chưa lưu lần nào';
+        $lastSavedText = $latestUpdatedAt ? $latestUpdatedAt->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y · H:i') : 'Chưa lưu lần nào';
 
         // Lọc theo từ khóa
         $keyword = trim((string) $request->query('keyword', ''));
@@ -151,6 +159,12 @@ class DiemController extends Controller
             $students = array_values(array_filter($students, fn ($s) => $s['status'] === 'saved'));
         }
 
+        $page = max(1, $request->integer('page', 1));
+        $students = new LengthAwarePaginator(
+            array_slice($students, ($page - 1) * 10, 10), count($students), 10, $page,
+            ['path' => $request->url(), 'query' => $request->except('page')]
+        );
+
         return view('giangvien.nhap-diem', array_merge($header, compact(
             'classList',
             'selectedCode',
@@ -166,152 +180,28 @@ class DiemController extends Controller
         )));
     }
 
-    /**
-     * Xác thực quyền sở hữu, tính điểm tổng kết theo quy chế (10%-30%-60%) và lưu vào MySQL
-     */
-    public function store(Request $request)
+    public function store(Request $request, GradebookService $gradebook): RedirectResponse
     {
-        $lecturer = $this->resolveLecturer();
+        $score = ['nullable', 'numeric', 'between:0,10', 'decimal:0,2'];
+        $data = $request->validate([
+            'section_code' => ['required', 'string'],
+            'action' => ['sometimes', 'in:draft,finish,publish'],
+            'grades' => ['sometimes', 'array'],
+            'grades.*' => ['array:attendance,midterm,final_exam'],
+            'grades.*.attendance' => $score,
+            'grades.*.midterm' => $score,
+            'grades.*.final_exam' => $score,
+        ], ['grades.*.*.*' => 'Điểm phải từ 0 đến 10, tối đa hai chữ số thập phân.']);
 
-        $validated = $request->validate([
-            'section_code' => 'required|string',
-            'grades' => 'nullable|array',
-            'grades.*.attendance' => 'nullable|numeric|min:0|max:10',
-            'grades.*.midterm' => 'nullable|numeric|min:0|max:10',
-            'grades.*.final_exam' => 'nullable|numeric|min:0|max:10',
-        ], [
-            'grades.*.attendance.numeric' => 'Điểm chuyên cần phải là số từ 0 đến 10.',
-            'grades.*.attendance.min' => 'Điểm chuyên cần không được nhỏ hơn 0.',
-            'grades.*.attendance.max' => 'Điểm chuyên cần không được lớn hơn 10.',
-            'grades.*.midterm.numeric' => 'Điểm giữa kỳ phải là số từ 0 đến 10.',
-            'grades.*.midterm.min' => 'Điểm giữa kỳ không được nhỏ hơn 0.',
-            'grades.*.midterm.max' => 'Điểm giữa kỳ không được lớn hơn 10.',
-            'grades.*.final_exam.numeric' => 'Điểm cuối kỳ phải là số từ 0 đến 10.',
-            'grades.*.final_exam.min' => 'Điểm cuối kỳ không được nhỏ hơn 0.',
-            'grades.*.final_exam.max' => 'Điểm cuối kỳ không được lớn hơn 10.',
-        ]);
+        $action = $data['action'] ?? 'draft';
+        $gradebook->save($this->resolveLecturer(), $data['section_code'], $data['grades'] ?? [], $action);
+        $message = match ($action) {
+            'publish' => 'Đã công bố và khóa điểm lớp ',
+            'finish' => 'Đã hoàn tất. Kiểm tra lại trước khi công bố điểm lớp ',
+            default => 'Đã lưu nháp lớp ',
+        };
 
-        $sectionCode = $validated['section_code'];
-        $section = CourseSection::where('section_code', $sectionCode)->firstOrFail();
-
-        // Kiểm tra nghiệp vụ: Giảng viên chỉ được nhập điểm cho lớp mình phụ trách
-        abort_unless(
-            (int) $section->lecturer_id === (int) $lecturer->id,
-            403,
-            'Bạn không có quyền nhập điểm cho lớp học phần này.'
-        );
-
-        // Kiểm tra nghiệp vụ: Sổ điểm đã bị khóa không cho sửa
-        if ($section->grade_status === 'Đã khóa') {
-            return redirect()->route('giangvien.nhapdiem', ['section' => $sectionCode])
-                ->withErrors(['grades' => "Bảng điểm lớp {$sectionCode} đã bị khóa, không thể chỉnh sửa."]);
-        }
-
-        // Chỉ lưu điểm cho những sinh viên thực sự đang theo học lớp này
-        $enrolledIds = Enrollment::where('section_id', $section->id)
-            ->where('status', 'Đã đăng ký')
-            ->pluck('student_id')
-            ->all();
-
-        $gradesInput = $validated['grades'] ?? [];
-        $savedCount = 0;
-
-        foreach ($gradesInput as $studentId => $row) {
-            $studentId = (int) $studentId;
-            if (!in_array($studentId, $enrolledIds, true)) {
-                continue;
-            }
-
-            $existing = Grade::where('student_id', $studentId)
-                ->where('section_id', $section->id)
-                ->first();
-
-            if ($existing && $existing->is_locked) {
-                continue;
-            }
-
-            $att = isset($row['attendance']) && $row['attendance'] !== '' ? round((float) $row['attendance'], 2) : null;
-            $mid = isset($row['midterm']) && $row['midterm'] !== '' ? round((float) $row['midterm'], 2) : null;
-            $fin = isset($row['final_exam']) && $row['final_exam'] !== '' ? round((float) $row['final_exam'], 2) : null;
-
-            if ($att === null && $mid === null && $fin === null && !$existing) {
-                continue;
-            }
-
-            $finalScore = null;
-            $gpaScore = null;
-            $letter = null;
-            $status = 'Chưa công bố';
-
-            if ($att !== null && $mid !== null && $fin !== null) {
-                $finalScore = round(($att * 0.1) + ($mid * 0.3) + ($fin * 0.6), 2);
-                [$gpaScore, $letter] = $this->convertScoreToGpaAndLetter($finalScore);
-                $status = ($finalScore >= 4.0 && $fin >= 4.0) ? 'Đạt' : 'Học lại';
-            }
-
-            Grade::updateOrCreate(
-                [
-                    'student_id' => $studentId,
-                    'section_id' => $section->id,
-                ],
-                [
-                    'attendance_score' => $att,
-                    'midterm_score' => $mid,
-                    'final_exam_score' => $fin,
-                    'final_score' => $finalScore,
-                    'gpa_score' => $gpaScore,
-                    'letter_grade' => $letter,
-                    'status' => $status,
-                    'entered_by_lecturer_id' => $lecturer->id,
-                ]
-            );
-            $savedCount++;
-        }
-
-        // Cập nhật tự động trạng thái sổ điểm của lớp học phần
-        $totalEnrolled = count($enrolledIds);
-        $completedCount = Grade::where('section_id', $section->id)
-            ->whereIn('student_id', $enrolledIds)
-            ->whereNotNull('attendance_score')
-            ->whereNotNull('midterm_score')
-            ->whereNotNull('final_exam_score')
-            ->count();
-
-        $anyEnteredCount = Grade::where('section_id', $section->id)
-            ->whereIn('student_id', $enrolledIds)
-            ->where(function ($q) {
-                $q->whereNotNull('attendance_score')
-                    ->orWhereNotNull('midterm_score')
-                    ->orWhereNotNull('final_exam_score');
-            })
-            ->count();
-
-        if ($totalEnrolled > 0 && $completedCount >= $totalEnrolled) {
-            $section->grade_status = 'Đã hoàn tất';
-        } elseif ($anyEnteredCount > 0) {
-            $section->grade_status = 'Đang nhập';
-        } else {
-            $section->grade_status = 'Chưa nhập';
-        }
-        $section->save();
-
-        return redirect()->route('giangvien.nhapdiem', ['section' => $sectionCode])
-            ->with('success', "Đã lưu thành công bảng điểm lớp {$sectionCode} ({$savedCount} sinh viên) vào cơ sở dữ liệu.");
-    }
-
-    /**
-     * Quy đổi điểm hệ 10 sang thang điểm 4 và điểm chữ theo quy chế tín chỉ
-     */
-    protected function convertScoreToGpaAndLetter(float $score): array
-    {
-        if ($score >= 8.5) return [4.0, 'A'];
-        if ($score >= 8.0) return [3.5, 'B+'];
-        if ($score >= 7.0) return [3.0, 'B'];
-        if ($score >= 6.5) return [2.5, 'C+'];
-        if ($score >= 5.5) return [2.0, 'C'];
-        if ($score >= 5.0) return [1.5, 'D+'];
-        if ($score >= 4.0) return [1.0, 'D'];
-
-        return [0.0, 'F'];
+        return redirect()->route('giangvien.nhapdiem', ['section' => $data['section_code']])
+            ->with('success', $message.$data['section_code']);
     }
 }

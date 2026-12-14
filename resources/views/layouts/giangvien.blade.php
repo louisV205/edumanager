@@ -29,13 +29,12 @@
                 </option>
               @endforeach
             @else
-              <option selected>{{ $semesterBadge ?? 'Học kỳ 1 · 2026–2027' }}</option>
+              <option selected>{{ $semesterBadge ?? 'Chưa có học kỳ' }}</option>
             @endif
           </select>
         </form>
-        <button class="icon-button" aria-label="Trợ giúp" title="Trợ giúp">?</button>
         <a href="{{ url('/giang-vien/thong-bao') }}" class="icon-button notification-button" aria-label="Thông báo" title="Thông báo">
-          ♧@if(($unreadNoticeCount ?? 1) > 0)<span class="notification-dot"></span>@endif
+          ♧@if(($unreadNoticeCount ?? 0) > 0)<span class="notification-dot"></span>@endif
         </a>
         <a href="{{ url('/giang-vien/ho-so') }}" class="profile" style="text-decoration: none; color: inherit; cursor: pointer;">
           <div class="avatar">{{ $userInitials ?? 'MA' }}</div>

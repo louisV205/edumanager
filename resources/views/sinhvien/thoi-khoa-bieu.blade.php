@@ -706,7 +706,7 @@
            aria-label="Thông báo"
            style="text-decoration:none; cursor:pointer;">
           ♧
-          <span class="notification-dot"></span>
+          @if (auth()->user()->hasUnreadNotifications())<span class="notification-dot"></span>@endif
         </a>
 
         <!-- Nhấn avatar hoặc thông tin để mở hồ sơ -->

@@ -350,7 +350,7 @@
           type="datetime-local"
           id="scheduleDateTimeInput"
           class="admin-modal-input"
-          value="2026-11-25T08:00"
+          min="{{ now('Asia/Ho_Chi_Minh')->addMinute()->format('Y-m-d\TH:i') }}" required
           required
         />
       </div>
@@ -498,6 +498,12 @@
     form.submit();
   }
 
+  function suggestSchedule(previous) {
+    const input = document.getElementById('scheduleDateTimeInput');
+    const later = "{{ now('Asia/Ho_Chi_Minh')->addMinutes(15)->format('Y-m-d\TH:i') }}";
+    input.value = previous && previous >= input.min ? previous : later;
+  }
+
   function openScheduleFromCreate() {
     const form = document.getElementById('createNoticeForm');
     if (!form.reportValidity()) return;
@@ -506,7 +512,7 @@
     const title = document.getElementById('createNoticeTitle').value.trim();
     const scope = document.getElementById('createNoticeScope').value;
     document.getElementById('scheduleNoticeSubtitle').textContent = title + ' · ' + scope;
-    document.getElementById('scheduleDateTimeInput').value = '2026-11-25T08:00';
+    suggestSchedule();
 
     closeNoticePopup('createNoticeModal');
     openNoticePopup('scheduleNoticeModal');
@@ -521,6 +527,7 @@
 
   function confirmSchedulePublish() {
     const dtVal = document.getElementById('scheduleDateTimeInput').value;
+    if (!document.getElementById('scheduleDateTimeInput').reportValidity()) return;
     if (!dtVal) {
       alert('Vui lòng chọn thời điểm gửi.');
       return;
@@ -558,7 +565,7 @@
     if (action === 'schedule') {
       scheduleSourceMode = 'existing';
       document.getElementById('scheduleNoticeSubtitle').textContent = activeNotice.title + ' · ' + activeNotice.scope;
-      document.getElementById('scheduleDateTimeInput').value = activeNotice.datetime_input || '2026-11-25T08:00';
+      suggestSchedule(activeNotice.datetime_input);
       openNoticePopup('scheduleNoticeModal');
     }
   }
@@ -586,7 +593,12 @@
     document.getElementById('editNoticeForm').action = '/admin/thong-bao/' + item.id;
     document.getElementById('editNoticeSubtitle').textContent = item.title;
     document.getElementById('editNoticeTitle').value = item.title;
-    document.getElementById('editNoticeScope').value = item.scope;
+    const scope = document.getElementById('editNoticeScope');
+    while (scope.options.length > 3) scope.remove(3);
+    if (![...scope.options].some(option => option.value === item.scope)) {
+      scope.add(new Option(item.scope, item.scope));
+    }
+    scope.value = item.scope;
     document.getElementById('editNoticeContent').value = item.content;
     openNoticePopup('editNoticeModal');
   }

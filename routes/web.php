@@ -12,6 +12,8 @@ use App\Http\Controllers\Admin\HocKyController as AdminHocKyController;
 use App\Http\Controllers\Admin\LopHocPhanController as AdminLopHocPhanController;
 use App\Http\Controllers\Admin\ThongBaoController as AdminThongBaoController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Middleware\EnsureLecturer;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\CourseController;
@@ -32,18 +34,18 @@ Route::get('/', function () {
 });
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:12,1')->name('login.post');
-Route::get('/quen-mat-khau', [AuthController::class, 'showForgotPasswordForm'])->name('password.request');
-Route::post('/quen-mat-khau', [AuthController::class, 'sendResetCode'])->name('password.email');
-Route::get('/xac-minh-ma', [AuthController::class, 'showVerifyCodeForm'])->name('password.verify');
-Route::post('/xac-minh-ma', [AuthController::class, 'verifyCode'])->name('password.verify.post');
-Route::post('/xac-minh-ma/gui-lai', [AuthController::class, 'resendResetCode'])->name('password.resend');
-Route::get('/tao-mat-khau-moi', [AuthController::class, 'showResetPasswordForm'])->name('password.reset');
-Route::post('/tao-mat-khau-moi', [AuthController::class, 'resetPassword'])->name('password.reset.post');
-Route::post('/doi-mat-khau', [AuthController::class, 'changePassword'])->name('password.change');
+Route::get('/quen-mat-khau', fn () => view('auth.forgot-password'))->name('password.request');
+Route::post('/quen-mat-khau', [PasswordResetController::class, 'sendResetCode'])->middleware('throttle:6,1,reset-email')->name('password.email');
+Route::get('/xac-minh-ma', [PasswordResetController::class, 'showVerifyCodeForm'])->name('password.verify');
+Route::post('/xac-minh-ma', [PasswordResetController::class, 'verifyCode'])->middleware('throttle:6,1,reset-verify.post')->name('password.verify.post');
+Route::post('/xac-minh-ma/gui-lai', [PasswordResetController::class, 'resendResetCode'])->middleware('throttle:6,1,reset-resend')->name('password.resend');
+Route::get('/tao-mat-khau-moi', [PasswordResetController::class, 'showResetPasswordForm'])->name('password.reset');
+Route::post('/tao-mat-khau-moi', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:6,1,reset-reset.post')->name('password.reset.post');
+Route::post('/doi-mat-khau', [AuthController::class, 'changePassword'])->middleware(['auth', 'throttle:8,1'])->name('password.change');
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 
 // --- LUỒNG GIẢNG VIÊN ---
-Route::prefix('giang-vien')->name('giangvien.')->group(function () {
+Route::middleware(['auth', EnsureLecturer::class])->prefix('giang-vien')->name('giangvien.')->group(function () {
     Route::get('/dashboard', [GiangVienDashboardController::class, 'index'])->name('dashboard');
     Route::get('/lop-hoc-phan', [GiangVienLopHocPhanController::class, 'index'])->name('lophocphan');
     Route::get('/thoi-khoa-bieu', [GiangVienThoiKhoaBieuController::class, 'index'])->name('thoikhoabieu');
@@ -57,7 +59,7 @@ Route::prefix('giang-vien')->name('giangvien.')->group(function () {
 });
 
 // --- LUỒNG QUẢN TRỊ VIÊN (ADMIN) ---
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/hoc-ky', [AdminHocKyController::class, 'index'])->name('hocky');
     Route::post('/hoc-ky', [AdminHocKyController::class, 'store'])->name('hocky.store');
     Route::put('/hoc-ky/{id}', [AdminHocKyController::class, 'update'])->name('hocky.update');
@@ -76,9 +78,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('/thong-bao/{id}/len-lich', [AdminThongBaoController::class, 'schedule'])->name('thongbao.schedule');
     Route::delete('/thong-bao/{id}', [AdminThongBaoController::class, 'destroy'])->name('thongbao.destroy');
 
-    Route::get('/ho-so', function () {
-        return view('admin.ho-so');
-    })->name('hoso');
+    Route::view('/tai-khoan', 'admin.ho-so')->name('hoso');
 });
 
 // --- LUỒNG SINH VIÊN ---

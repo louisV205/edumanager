@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\SinhVien;
 
 use App\Http\Controllers\Controller;
-
 use App\Models\Notification;
 use App\Models\Semester;
 use App\Models\User;
@@ -24,7 +23,7 @@ class ThongBaoController extends Controller
         $userCode = $student->student_code;
         $userInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         $semester = Semester::where('is_active', true)->first();
-        $semesterBadge = $semester ? $semester->semester_name . ' · ' . $semester->academic_year : 'Chưa có học kỳ';
+        $semesterBadge = $semester ? $semester->semester_name.' · '.$semester->academic_year : 'Chưa có học kỳ';
 
         $route = 'sinhvien.thongbao';
         $tab = $request->string('tab')->toString();
@@ -44,9 +43,15 @@ class ThongBaoController extends Controller
         }
         $relations = ['author', 'section.course'];
         $notices = $inbox->with($relations)->orderByDesc('published_at')->orderByDesc('notifications.id')->paginate(12)->withQueryString();
-        $selectedNotice = $request->filled('id')
-            ? $this->hopThu($user)->with($relations)->whereKey($request->integer('id'))->firstOrFail()
-            : $notices->first();
+        $selectedNotice = $notices->first();
+        if ($request->filled('id')) {
+            $id = $request->integer('id');
+            $selectedNotice = $notices->firstWhere('id', $id);
+            if (! $selectedNotice) {
+                $notice = $this->hopThu($user)->with($relations)->whereKey($id)->firstOrFail();
+                $selectedNotice = $currentTab === 'all' && $keyword === '' ? $notice : $notices->first();
+            }
+        }
 
         return view('sinhvien.thong-bao', compact(
             'userName', 'userCode', 'userInitials', 'semesterBadge', 'route', 'currentTab', 'keyword', 'notices',
@@ -67,14 +72,20 @@ class ThongBaoController extends Controller
                 ->with('error', 'Không thể cập nhật trạng thái đã đọc. Vui lòng thử lại.');
         }
 
-        return redirect()->route('sinhvien.thongbao', ['id' => $id])
+        $filters = $request->only('tab', 'keyword');
+        if ($request->input('tab') !== 'unread') {
+            $filters['id'] = $id;
+            $filters += $request->only('page');
+        }
+
+        return redirect()->route('sinhvien.thongbao', $filters)
             ->with('success', 'Đã đánh dấu thông báo là đã đọc.');
     }
 
     public function markAllRead(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $redirect = redirect()->route('sinhvien.thongbao');
+        $redirect = redirect()->route('sinhvien.thongbao', $request->only('tab', 'keyword'));
 
         try {
             $this->danhDauDaDoc($user);
