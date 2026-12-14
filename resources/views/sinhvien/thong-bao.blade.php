@@ -594,7 +594,7 @@
       <a href="{{ route('sinhvien.thongbao') }}"
          class="icon-button notification-button"
          aria-label="Thông báo">
-        ♧
+        ◉
         @if ($unreadCount > 0)
           <span class="notification-dot"></span>
         @endif
@@ -633,17 +633,17 @@
           Dashboard
         </a>
 
-        <a href="{{ route('sinhvien.dangky') }}"">
+        <a href="{{ route('sinhvien.dangky') }}">
           <span class="nav-icon">▤</span>
           Đăng ký học phần
         </a>
 
-        <a href="{{ route('sinhvien.thoikhoabieu') }}"">
+        <a href="{{ route('sinhvien.thoikhoabieu') }}">
           <span class="nav-icon">▦</span>
           Thời khóa biểu
         </a>
 
-        <a href="{{ route('sinhvien.ketqua') }}"">
+        <a href="{{ route('sinhvien.ketqua') }}">
           <span class="nav-icon">◷</span>
           Kết quả học tập
         </a>
@@ -654,6 +654,7 @@
           <span class="nav-icon">◉</span>
           Thông báo
         </a>
+          <a href="{{ route('sinhvien.hocphi') }}"><span class="nav-icon">₫</span>Học phí &amp; thanh toán</a>
 
       </nav>
 
@@ -694,7 +695,7 @@
         <div class="list-panel">
           <div class="list-toolbar">
             <nav class="tabs" aria-label="Trạng thái thông báo">
-              @foreach (['all' => 'Tất cả', 'unread' => 'Chưa đọc', 'read' => 'Đã đọc'] as $tab => $label)
+              @foreach (['all' => 'Tất cả', 'unread' => 'Chưa đọc', 'read' => 'Đã đọc', 'archived' => 'Lưu trữ'] as $tab => $label)
                 <a href="{{ route($route, ['tab' => $tab, 'keyword' => $keyword]) }}"
                   @class(['tab', 'active' => $currentTab === $tab])>
                   {{ $label }} @if($tab === 'all') <b>{{ $totalCount }}</b> @elseif($tab === 'unread') <b>{{ $unreadCount }}</b> @endif
@@ -756,7 +757,13 @@
               </div>
             @endif
             <div class="detail-actions">
-              @unless ($selectedNotice->pivot->is_read)
+              <form method="post" action="{{ route('sinhvien.thongbao.archive',$selectedNotice->id) }}">
+                @csrf
+                <button class="student-action" name="archive" value="{{ (int) ($currentTab !== 'archived') }}">{{ $currentTab === 'archived' ? 'Khôi phục' : 'Lưu trữ' }}</button>
+              </form>
+              @if ($currentTab === 'archived')
+                <span>Đã lưu trữ</span>
+              @elseif (!$selectedNotice->pivot->is_read)
                 <form method="POST" action="{{ route($route . '.read', $selectedNotice->id) }}">
                   @csrf
                   <input type="hidden" name="tab" value="{{ $currentTab }}">
@@ -766,7 +773,7 @@
                 </form>
               @else
                 <span class="sender-scope">✓ Đã đọc</span>
-              @endunless
+              @endif
             </div>
           @else
             <p>Thông báo sẽ hiển thị ở đây khi có nội dung được gửi đến bạn.</p>

@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\RegistrationPeriodController;
 use App\Http\Controllers\Admin\ThongBaoController as AdminThongBaoController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\GiangVien\DashboardController as GiangVienDashboardController;
@@ -54,10 +55,12 @@ Route::middleware(['auth', EnsureLecturer::class])->prefix('giang-vien')->name('
     Route::get('/lop-hoc-phan', [GiangVienLopHocPhanController::class, 'index'])->name('lophocphan');
     Route::get('/thoi-khoa-bieu', [GiangVienThoiKhoaBieuController::class, 'index'])->name('thoikhoabieu');
     Route::get('/lop-hoc-phan/{section}', RosterController::class)->whereNumber('section')->name('roster');
+    Route::post('/nhap-diem/ban-nhap/{version}', [GiangVienDiemController::class, 'restore'])->whereNumber('version')->name('restore');
     Route::post('/thoi-khoa-bieu/yeu-cau', [GiangVienThoiKhoaBieuController::class, 'requestChange'])->name('thoikhoabieu.request');
     Route::get('/nhap-diem', [GiangVienDiemController::class, 'index'])->name('nhapdiem');
     Route::post('/nhap-diem', [GiangVienDiemController::class, 'store'])->name('nhapdiem.store');
     Route::get('/thong-bao', [GiangVienThongBaoController::class, 'index'])->name('thongbao');
+    Route::post('/thong-bao/luu-tru/{id}', ArchiveController::class)->whereNumber('id')->name('thongbao.archive');
     Route::post('/thong-bao/doc/{id}', [GiangVienThongBaoController::class, 'markRead'])->name('thongbao.read');
     Route::post('/thong-bao/doc-tat-ca', [GiangVienThongBaoController::class, 'markAllRead'])->name('thongbao.readall');
     Route::get('/ho-so', [GiangVienHoSoController::class, 'index'])->name('hoso');
@@ -117,6 +120,7 @@ Route::middleware(['auth', EnsureStudent::class])->prefix('sinhvien')->name('sin
     Route::get('/ho-so', [StudentProfileController::class, 'index'])->name('hoso');
     Route::post('/ho-so/cap-nhat-lien-he', [StudentProfileController::class, 'updateContact'])->name('hoso.update');
     Route::get('/thong-bao', [StudentNotificationController::class, 'index'])->name('thongbao');
+    Route::post('/thong-bao/luu-tru/{id}', ArchiveController::class)->whereNumber('id')->name('thongbao.archive');
     Route::post('/thong-bao/doc/{id}', [StudentNotificationController::class, 'markRead'])->whereNumber('id')->name('thongbao.read');
     Route::post('/thong-bao/doc-tat-ca', [StudentNotificationController::class, 'markAllRead'])->name('thongbao.readall');
 });

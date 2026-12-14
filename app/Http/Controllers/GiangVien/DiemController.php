@@ -11,6 +11,7 @@ use App\Services\GradebookService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class DiemController extends Controller
 {
@@ -165,8 +166,12 @@ class DiemController extends Controller
             ['path' => $request->url(), 'query' => $request->except('page')]
         );
 
+        $versions = DB::table('grade_versions')->where('lecturer_id', $lecturer->id)->where('section_id', $foundSection?->id)
+            ->when($request->boolean('drafts'), fn ($q) => $q->where('action', 'draft'))
+            ->latest('id')->paginate(8, ['id', 'created_at', 'action'], 'history')->withQueryString();
+
         return view('giangvien.nhap-diem', array_merge($header, compact(
-            'classList',
+            'versions', 'classList',
             'selectedCode',
             'currentClass',
             'totalStudents',
@@ -178,6 +183,13 @@ class DiemController extends Controller
             'keyword',
             'statusFilter'
         )));
+    }
+
+    public function restore(Request $request, int $version, GradebookService $gradebook): RedirectResponse
+    {
+        $code = $gradebook->restore($this->resolveLecturer(), $version);
+
+        return redirect()->route('giangvien.nhapdiem', ['section' => $code])->with('success', 'Đã khôi phục bản nháp. Điểm chưa được công bố.');
     }
 
     public function store(Request $request, GradebookService $gradebook): RedirectResponse
