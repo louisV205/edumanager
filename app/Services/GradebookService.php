@@ -107,7 +107,7 @@ class GradebookService
         });
     }
 
-    private function scores(array $row): array
+    public function scores(array $row): array
     {
         $scores = [
             'attendance_score' => $row['attendance'] ?? null,
