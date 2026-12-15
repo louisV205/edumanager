@@ -8,6 +8,7 @@ use App\Models\AdminActivity;
 use App\Models\Notification;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\RbacService;
 use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -206,6 +207,7 @@ class UserController extends Controller
         }
         $nameChanged = $user->isDirty('name');
         $user->save();
+        app(RbacService::class)->syncUserRole($user);
         if ($nameChanged && ! $user->isAdmin()) {
             $profile = $user->isStudent() ? $user->student() : $user->lecturer();
             $profile->update(['fullname' => $user->name]);

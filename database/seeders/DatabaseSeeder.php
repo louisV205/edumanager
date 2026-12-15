@@ -478,5 +478,7 @@ class DatabaseSeeder extends Seeder
             ['notification_id' => $notif2Id, 'user_id' => $sv1UserId, 'is_read' => false, 'read_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['notification_id' => $notif3Id, 'user_id' => $sv1UserId, 'is_read' => true,  'read_at' => now(), 'created_at' => now(), 'updated_at' => now()],
         ]);
+
+        $this->call(RbacSeeder::class);
     }
 }

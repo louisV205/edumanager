@@ -65,6 +65,8 @@ class EnsureAuthUsersSeeder extends Seeder
             ]
         );
 
+        $this->call(RbacSeeder::class);
+
         echo "Auth users seeded successfully.\n";
     }
 }

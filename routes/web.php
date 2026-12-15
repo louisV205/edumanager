@@ -52,77 +52,90 @@ Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->nam
 // --- LUỒNG GIẢNG VIÊN ---
 Route::middleware(['auth', EnsureLecturer::class])->prefix('giang-vien')->name('giangvien.')->group(function () {
     Route::get('/dashboard', [GiangVienDashboardController::class, 'index'])->name('dashboard');
-    Route::get('/lop-hoc-phan', [GiangVienLopHocPhanController::class, 'index'])->name('lophocphan');
-    Route::get('/thoi-khoa-bieu', [GiangVienThoiKhoaBieuController::class, 'index'])->name('thoikhoabieu');
-    Route::get('/lop-hoc-phan/{section}', RosterController::class)->whereNumber('section')->name('roster');
-    Route::post('/nhap-diem/ban-nhap/{version}', [GiangVienDiemController::class, 'restore'])->whereNumber('version')->name('restore');
-    Route::post('/thoi-khoa-bieu/yeu-cau', [GiangVienThoiKhoaBieuController::class, 'requestChange'])->name('thoikhoabieu.request');
-    Route::get('/nhap-diem', [GiangVienDiemController::class, 'index'])->name('nhapdiem');
-    Route::post('/nhap-diem', [GiangVienDiemController::class, 'store'])->name('nhapdiem.store');
-    Route::get('/thong-bao', [GiangVienThongBaoController::class, 'index'])->name('thongbao');
-    Route::post('/thong-bao/luu-tru/{id}', ArchiveController::class)->whereNumber('id')->name('thongbao.archive');
-    Route::post('/thong-bao/doc/{id}', [GiangVienThongBaoController::class, 'markRead'])->name('thongbao.read');
-    Route::post('/thong-bao/doc-tat-ca', [GiangVienThongBaoController::class, 'markAllRead'])->name('thongbao.readall');
-    Route::get('/ho-so', [GiangVienHoSoController::class, 'index'])->name('hoso');
-    Route::post('/ho-so/cap-nhat-lien-he', [GiangVienHoSoController::class, 'updateContact'])->name('hoso.update');
+    Route::get('/lop-hoc-phan', [GiangVienLopHocPhanController::class, 'index'])->middleware('permission:sections.view')->name('lophocphan');
+    Route::get('/thoi-khoa-bieu', [GiangVienThoiKhoaBieuController::class, 'index'])->middleware('permission:schedules.view')->name('thoikhoabieu');
+    Route::get('/lop-hoc-phan/{section}', RosterController::class)->whereNumber('section')->middleware('permission:sections.view')->name('roster');
+    Route::post('/nhap-diem/ban-nhap/{version}', [GiangVienDiemController::class, 'restore'])->whereNumber('version')->middleware('permission:grades.edit')->name('restore');
+    Route::post('/thoi-khoa-bieu/yeu-cau', [GiangVienThoiKhoaBieuController::class, 'requestChange'])->middleware('permission:schedules.request')->name('thoikhoabieu.request');
+    Route::get('/nhap-diem', [GiangVienDiemController::class, 'index'])->middleware('permission:grades.edit')->name('nhapdiem');
+    Route::post('/nhap-diem', [GiangVienDiemController::class, 'store'])->middleware('permission:grades.edit')->name('nhapdiem.store');
+    Route::get('/thong-bao', [GiangVienThongBaoController::class, 'index'])->middleware('permission:notifications.view')->name('thongbao');
+    Route::post('/thong-bao/luu-tru/{id}', ArchiveController::class)->whereNumber('id')->middleware('permission:notifications.view')->name('thongbao.archive');
+    Route::post('/thong-bao/doc/{id}', [GiangVienThongBaoController::class, 'markRead'])->middleware('permission:notifications.view')->name('thongbao.read');
+    Route::post('/thong-bao/doc-tat-ca', [GiangVienThongBaoController::class, 'markAllRead'])->middleware('permission:notifications.view')->name('thongbao.readall');
+    Route::get('/ho-so', [GiangVienHoSoController::class, 'index'])->middleware('permission:profile.view')->name('hoso');
+    Route::post('/ho-so/cap-nhat-lien-he', [GiangVienHoSoController::class, 'updateContact'])->middleware('permission:profile.view')->name('hoso.update');
 });
 
 // --- LUỒNG QUẢN TRỊ VIÊN (ADMIN) ---
 Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/hoc-ky', [AdminHocKyController::class, 'index'])->name('hocky');
-    Route::post('/hoc-ky', [AdminHocKyController::class, 'store'])->name('hocky.store');
-    Route::put('/hoc-ky/{id}', [AdminHocKyController::class, 'update'])->name('hocky.update');
-    Route::delete('/hoc-ky/{id}', [AdminHocKyController::class, 'destroy'])->name('hocky.destroy');
+    Route::middleware('permission:semesters.manage')->group(function () {
+        Route::get('/hoc-ky', [AdminHocKyController::class, 'index'])->name('hocky');
+        Route::post('/hoc-ky', [AdminHocKyController::class, 'store'])->name('hocky.store');
+        Route::put('/hoc-ky/{id}', [AdminHocKyController::class, 'update'])->name('hocky.update');
+        Route::delete('/hoc-ky/{id}', [AdminHocKyController::class, 'destroy'])->name('hocky.destroy');
+    });
 
-    Route::get('/lop-hoc-phan', [AdminLopHocPhanController::class, 'index'])->name('lophocphan');
-    Route::post('/lop-hoc-phan', [AdminLopHocPhanController::class, 'store'])->name('lophocphan.store');
-    Route::put('/lop-hoc-phan/{id}', [AdminLopHocPhanController::class, 'update'])->name('lophocphan.update');
-    Route::post('/lop-hoc-phan/{id}/phan-cong', [AdminLopHocPhanController::class, 'assign'])->name('lophocphan.assign');
-    Route::delete('/lop-hoc-phan/{id}', [AdminLopHocPhanController::class, 'destroy'])->name('lophocphan.destroy');
+    Route::middleware('permission:sections.manage')->group(function () {
+        Route::get('/lop-hoc-phan', [AdminLopHocPhanController::class, 'index'])->name('lophocphan');
+        Route::post('/lop-hoc-phan', [AdminLopHocPhanController::class, 'store'])->name('lophocphan.store');
+        Route::put('/lop-hoc-phan/{id}', [AdminLopHocPhanController::class, 'update'])->name('lophocphan.update');
+        Route::post('/lop-hoc-phan/{id}/phan-cong', [AdminLopHocPhanController::class, 'assign'])->name('lophocphan.assign');
+        Route::delete('/lop-hoc-phan/{id}', [AdminLopHocPhanController::class, 'destroy'])->name('lophocphan.destroy');
+    });
 
-    Route::get('/thong-bao', [AdminThongBaoController::class, 'index'])->name('thongbao');
-    Route::post('/thong-bao', [AdminThongBaoController::class, 'store'])->name('thongbao.store');
-    Route::put('/thong-bao/{id}', [AdminThongBaoController::class, 'update'])->name('thongbao.update');
-    Route::post('/thong-bao/{id}/phat-hanh', [AdminThongBaoController::class, 'publish'])->name('thongbao.publish');
-    Route::post('/thong-bao/{id}/len-lich', [AdminThongBaoController::class, 'schedule'])->name('thongbao.schedule');
-    Route::delete('/thong-bao/{id}', [AdminThongBaoController::class, 'destroy'])->name('thongbao.destroy');
+    Route::middleware('permission:notifications.manage')->group(function () {
+        Route::get('/thong-bao', [AdminThongBaoController::class, 'index'])->name('thongbao');
+        Route::post('/thong-bao', [AdminThongBaoController::class, 'store'])->name('thongbao.store');
+        Route::put('/thong-bao/{id}', [AdminThongBaoController::class, 'update'])->name('thongbao.update');
+        Route::post('/thong-bao/{id}/phat-hanh', [AdminThongBaoController::class, 'publish'])->name('thongbao.publish');
+        Route::post('/thong-bao/{id}/len-lich', [AdminThongBaoController::class, 'schedule'])->name('thongbao.schedule');
+        Route::delete('/thong-bao/{id}', [AdminThongBaoController::class, 'destroy'])->name('thongbao.destroy');
+    });
 
-    Route::get('/lich-hoc', [LichHocController::class, 'index'])->name('lichhoc');
-    Route::post('/lich-hoc/tao-lich', [LichHocController::class, 'generate'])->name('lichhoc.generate');
-    Route::post('/lich-hoc/buoi', [LichHocController::class, 'store'])->name('lichhoc.store');
-    Route::patch('/lich-hoc/buoi/{session}', [LichHocController::class, 'update'])->whereNumber('session')->name('lichhoc.update');
-    Route::post('/lich-hoc/ngay-nghi', [LichHocController::class, 'holiday'])->name('lichhoc.holiday');
-    Route::post('/lich-hoc/yeu-cau/{change}', [LichHocController::class, 'review'])->whereNumber('change')->name('lichhoc.review');
-    Route::get('/lop-nguyen-vong', [NguyenVongController::class, 'index'])->name('nguyenvong');
-    Route::post('/lop-nguyen-vong', [NguyenVongController::class, 'store'])->name('nguyenvong.store');
-    Route::patch('/lop-nguyen-vong/{wish}', [NguyenVongController::class, 'review'])->whereNumber('wish')->name('nguyenvong.review');
+    Route::middleware('permission:schedules.manage')->group(function () {
+        Route::get('/lich-hoc', [LichHocController::class, 'index'])->name('lichhoc');
+        Route::post('/lich-hoc/tao-lich', [LichHocController::class, 'generate'])->name('lichhoc.generate');
+        Route::post('/lich-hoc/buoi', [LichHocController::class, 'store'])->name('lichhoc.store');
+        Route::patch('/lich-hoc/buoi/{session}', [LichHocController::class, 'update'])->whereNumber('session')->name('lichhoc.update');
+        Route::post('/lich-hoc/ngay-nghi', [LichHocController::class, 'holiday'])->name('lichhoc.holiday');
+        Route::post('/lich-hoc/yeu-cau/{change}', [LichHocController::class, 'review'])->whereNumber('change')->name('lichhoc.review');
+    });
 
-    Route::get('/hoc-phi', [AdminFees::class, 'index'])->name('hocphi');
-    Route::post('/hoc-phi/don-gia', [AdminFees::class, 'rate'])->name('hocphi.rate');
-    Route::post('/hoc-phi/chot', [AdminFees::class, 'finalize'])->name('hocphi.finalize');
-    Route::patch('/hoc-phi/giao-dich/{payment}', [AdminFees::class, 'review'])->whereNumber('payment')->name('hocphi.review');
+    Route::middleware('permission:enrollments.review')->group(function () {
+        Route::get('/lop-nguyen-vong', [NguyenVongController::class, 'index'])->name('nguyenvong');
+        Route::post('/lop-nguyen-vong', [NguyenVongController::class, 'store'])->name('nguyenvong.store');
+        Route::patch('/lop-nguyen-vong/{wish}', [NguyenVongController::class, 'review'])->whereNumber('wish')->name('nguyenvong.review');
+    });
 
-    Route::patch('/tai-khoan', [UserController::class, 'contact'])->name('contact');
-    Route::view('/tai-khoan', 'admin.ho-so', ['screen' => 'tai-khoan'])->name('hoso');
+    Route::middleware('permission:tuition.manage')->group(function () {
+        Route::get('/hoc-phi', [AdminFees::class, 'index'])->name('hocphi');
+        Route::post('/hoc-phi/don-gia', [AdminFees::class, 'rate'])->name('hocphi.rate');
+        Route::post('/hoc-phi/chot', [AdminFees::class, 'finalize'])->name('hocphi.finalize');
+        Route::patch('/hoc-phi/giao-dich/{payment}', [AdminFees::class, 'review'])->whereNumber('payment')->name('hocphi.review');
+    });
+
+    Route::patch('/tai-khoan', [UserController::class, 'contact'])->middleware('permission:profile.view')->name('contact');
+    Route::view('/tai-khoan', 'admin.ho-so', ['screen' => 'tai-khoan'])->middleware('permission:profile.view')->name('hoso');
 });
 
 // --- LUỒNG SINH VIÊN ---
 Route::middleware(['auth', EnsureStudent::class])->prefix('sinhvien')->name('sinhvien.')->group(function () {
     Route::get('/dashboard', StudentDashboardController::class)->name('dashboard');
-    Route::get('/hoc-phi', [StudentFees::class, 'index'])->name('hocphi');
-    Route::post('/hoc-phi/{invoice}/chuyen-khoan', [StudentFees::class, 'transfer'])->whereNumber('invoice')->name('hocphi.transfer');
-    Route::post('/nguyen-vong', [HocPhanController::class, 'wish'])->name('nguyenvong');
-    Route::get('/dang-ky', [HocPhanController::class, 'index'])->name('dangky');
-    Route::post('/dang-ky/{section}', [HocPhanController::class, 'store'])->whereNumber('section')->name('dangky.store');
-    Route::delete('/dang-ky/{section}', [HocPhanController::class, 'destroy'])->whereNumber('section')->name('dangky.destroy');
-    Route::get('/thoi-khoa-bieu', [HocPhanController::class, 'schedule'])->name('thoikhoabieu');
-    Route::get('/ket-qua', [KetQuaHocTapController::class, 'index'])->name('ketqua');
-    Route::get('/ho-so', [StudentProfileController::class, 'index'])->name('hoso');
-    Route::post('/ho-so/cap-nhat-lien-he', [StudentProfileController::class, 'updateContact'])->name('hoso.update');
-    Route::get('/thong-bao', [StudentNotificationController::class, 'index'])->name('thongbao');
-    Route::post('/thong-bao/luu-tru/{id}', ArchiveController::class)->whereNumber('id')->name('thongbao.archive');
-    Route::post('/thong-bao/doc/{id}', [StudentNotificationController::class, 'markRead'])->whereNumber('id')->name('thongbao.read');
-    Route::post('/thong-bao/doc-tat-ca', [StudentNotificationController::class, 'markAllRead'])->name('thongbao.readall');
+    Route::get('/hoc-phi', [StudentFees::class, 'index'])->middleware('permission:tuition.pay')->name('hocphi');
+    Route::post('/hoc-phi/{invoice}/chuyen-khoan', [StudentFees::class, 'transfer'])->whereNumber('invoice')->middleware('permission:tuition.pay')->name('hocphi.transfer');
+    Route::post('/nguyen-vong', [HocPhanController::class, 'wish'])->middleware('permission:enrollments.manage')->name('nguyenvong');
+    Route::get('/dang-ky', [HocPhanController::class, 'index'])->middleware('permission:enrollments.manage')->name('dangky');
+    Route::post('/dang-ky/{section}', [HocPhanController::class, 'store'])->whereNumber('section')->middleware('permission:enrollments.manage')->name('dangky.store');
+    Route::delete('/dang-ky/{section}', [HocPhanController::class, 'destroy'])->whereNumber('section')->middleware('permission:enrollments.manage')->name('dangky.destroy');
+    Route::get('/thoi-khoa-bieu', [HocPhanController::class, 'schedule'])->middleware('permission:schedules.view')->name('thoikhoabieu');
+    Route::get('/ket-qua', [KetQuaHocTapController::class, 'index'])->middleware('permission:grades.view')->name('ketqua');
+    Route::get('/ho-so', [StudentProfileController::class, 'index'])->middleware('permission:profile.view')->name('hoso');
+    Route::post('/ho-so/cap-nhat-lien-he', [StudentProfileController::class, 'updateContact'])->middleware('permission:profile.view')->name('hoso.update');
+    Route::get('/thong-bao', [StudentNotificationController::class, 'index'])->middleware('permission:notifications.view')->name('thongbao');
+    Route::post('/thong-bao/luu-tru/{id}', ArchiveController::class)->whereNumber('id')->middleware('permission:notifications.view')->name('thongbao.archive');
+    Route::post('/thong-bao/doc/{id}', [StudentNotificationController::class, 'markRead'])->whereNumber('id')->middleware('permission:notifications.view')->name('thongbao.read');
+    Route::post('/thong-bao/doc-tat-ca', [StudentNotificationController::class, 'markAllRead'])->middleware('permission:notifications.view')->name('thongbao.readall');
 });
 
 Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.preview.')->group(function () {
@@ -150,7 +163,7 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.pr
 Route::get('/api/admin/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', EnsureAdmin::class])->name('admin.dashboard.index');
 
-Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/nguoi-dung')->name('admin.users.')->group(function () {
+Route::middleware(['auth', EnsureAdmin::class, 'permission:users.manage'])->prefix('api/admin/nguoi-dung')->name('admin.users.')->group(function () {
     Route::get('/', [UserController::class, 'index'])->name('index');
     Route::post('/', [UserController::class, 'store'])->name('store');
     Route::get('/{user}', [UserController::class, 'show'])->whereNumber('user')->name('show');
@@ -161,7 +174,7 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/nguoi-dung')-
     Route::delete('/{user}', [UserController::class, 'destroy'])->whereNumber('user')->name('destroy');
 });
 
-Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/ho-so')->name('admin.profiles.')->group(function () {
+Route::middleware(['auth', EnsureAdmin::class, 'permission:profiles.manage'])->prefix('api/admin/ho-so')->name('admin.profiles.')->group(function () {
     Route::get('/', [ProfileController::class, 'index'])->name('index');
     Route::get('/tai-khoan', [ProfileController::class, 'accounts'])->name('accounts');
     Route::post('/{loai}', [ProfileController::class, 'store'])->whereIn('loai', ['sinh-vien', 'giang-vien'])->name('store');
@@ -170,7 +183,7 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/ho-so')->name
     Route::delete('/{loai}/{id}', [ProfileController::class, 'destroy'])->whereIn('loai', ['sinh-vien', 'giang-vien'])->whereNumber('id')->name('destroy');
 });
 
-Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/mon-hoc')->name('admin.courses.')->group(function () {
+Route::middleware(['auth', EnsureAdmin::class, 'permission:courses.manage'])->prefix('api/admin/mon-hoc')->name('admin.courses.')->group(function () {
     Route::get('/', [CourseController::class, 'index'])->name('index');
     Route::post('/', [CourseController::class, 'store'])->name('store');
     Route::get('/{course}', [CourseController::class, 'show'])->whereNumber('course')->name('show');
@@ -178,7 +191,7 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/mon-hoc')->na
     Route::delete('/{course}', [CourseController::class, 'destroy'])->whereNumber('course')->name('destroy');
 });
 
-Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/dot-dang-ky')->name('admin.periods.')->group(function () {
+Route::middleware(['auth', EnsureAdmin::class, 'permission:enrollments.review'])->prefix('api/admin/dot-dang-ky')->name('admin.periods.')->group(function () {
     Route::get('/', [RegistrationPeriodController::class, 'index'])->name('index');
     Route::post('/', [RegistrationPeriodController::class, 'store'])->name('store');
     Route::patch('/cong', [RegistrationPeriodController::class, 'gate'])->name('gate');
