@@ -23,7 +23,7 @@ class ThongBaoController extends Controller
         $userCode = $student->student_code;
         $userInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         $semester = Semester::where('is_active', true)->first();
-        $semesterBadge = $semester ? $semester->semester_name.' · '.$semester->academic_year : 'Chưa có học kỳ';
+        $semesterBadge = $semester?->displayName() ?? 'Chưa có học kỳ';
 
         $route = 'sinhvien.thongbao';
         $tab = $request->string('tab')->toString();

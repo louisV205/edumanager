@@ -73,7 +73,7 @@
         <select name="semester_id" class="semester-select" aria-label="Lọc theo học kỳ" onchange="document.getElementById('sectionFilterForm').submit()">
           <option value="">Tất cả học kỳ</option>
           @foreach($semesters as $semOpt)
-            <option value="{{ $semOpt->id }}" {{ (string) $semesterFilter === (string) $semOpt->id ? 'selected' : '' }}>{{ $semOpt->semester_name }} · {{ $semOpt->academic_year }}</option>
+            <option value="{{ $semOpt->id }}" {{ (string) $semesterFilter === (string) $semOpt->id ? 'selected' : '' }}>{{ $semOpt->displayName() }}</option>
           @endforeach
         </select>
 
@@ -245,7 +245,7 @@
             <label class="admin-modal-label" for="createSecSemester">Học kỳ *</label>
             <select id="createSecSemester" name="semester_id" class="admin-modal-input" required>
               @foreach($semesters as $s)
-                <option value="{{ $s->id }}" @selected(old('_modal') === 'create' ? ((int) old('semester_id') === $s->id) : $s->is_active)>{{ $s->semester_code }} ({{ $s->semester_name }})</option>
+                <option value="{{ $s->id }}" @selected(old('_modal') === 'create' ? ((int) old('semester_id') === $s->id) : $s->is_active)>{{ $s->semester_code }} ({{ $s->shortName() }})</option>
               @endforeach
             </select>
           </div>

@@ -189,7 +189,7 @@ class RegistrationPeriodController extends Controller
             'code' => sprintf('DK-%04d', $period->id),
             'period_name' => $period->period_name,
             'semester_id' => $period->semester_id,
-            'semester' => $period->semester->semester_name.' · '.$period->semester->academic_year,
+            'semester' => $period->semester->displayName(),
             'start_date' => $period->start_date->format('Y-m-d\TH:i'),
             'end_date' => $period->end_date->format('Y-m-d\TH:i'),
             'status' => $period->status === 'ĐANG MỞ' ? RegistrationPeriod::OPEN : $period->status,

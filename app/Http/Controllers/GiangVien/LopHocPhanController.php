@@ -127,7 +127,7 @@ class LopHocPhanController extends Controller
                 'class_code' => $sec->section_code,
                 'course_name' => $sec->course->course_name ?? 'Học phần',
                 'course_meta' => $courseMeta,
-                'term' => $sec->semester->semester_name ?? ($activeSemester->semester_name ?? 'Chưa có học kỳ'),
+                'term' => $sec->semester?->shortName() ?? $activeSemester?->shortName() ?? 'Chưa có học kỳ',
                 'year' => $sec->semester->academic_year ?? ($activeSemester->academic_year ?? '—'),
                 'schedule_day' => $scheduleDay,
                 'room' => $room,
@@ -142,7 +142,7 @@ class LopHocPhanController extends Controller
         }
 
         return view('giangvien.lop-hoc-phan', array_merge($header, [
-            'semesterName' => $activeSemester->semester_name ?? 'Chưa có học kỳ',
+            'semesterName' => $activeSemester?->shortName() ?? 'Chưa có học kỳ',
             'academicYear' => $activeSemester->academic_year ?? '—',
             'tongSoLop' => $tongSoLop,
             'lopCanCapNhatDiem' => $lopCanCapNhatDiem,

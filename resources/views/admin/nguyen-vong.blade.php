@@ -12,7 +12,7 @@
   <div class="edu-cal" @if($errors->any() && old('calendar_dialog')) data-retry="{{ json_encode(session()->getOldInput()) }}" @endif>
     <div class="breadcrumb">Phòng Đào tạo &nbsp;/&nbsp; <b>Lớp nguyện vọng</b></div>
     <div class="lc-heading">
-      <div><h1>Lớp nguyện vọng</h1><p class="lc-sub">{{ $semester ? $semester->semester_name.' · '.$semester->academic_year : 'Chưa có học kỳ' }}</p></div>
+      <div><h1>Lớp nguyện vọng</h1><p class="lc-sub">{{ $semester?->displayName() ?? 'Chưa có học kỳ' }}</p></div>
       @if ($dated && $canOpen)<button class="lc-btn primary" data-open="lc-new">＋ Mở lớp nguyện vọng</button>@endif
     </div>
     @if (!$dated)
@@ -86,7 +86,7 @@
           <form method="post" action="{{ route('admin.nguyenvong.store') }}">
             @csrf
             <header><h2 id="lc-open-title">Mở lớp nguyện vọng</h2><button type="button" data-close aria-label="Đóng">×</button></header>
-            <p class="lc-context">{{ $semester->semester_name }} · {{ $semester->academic_year }} · Học phí ×2</p>
+            <p class="lc-context">{{ $semester->displayName() }} · Học phí ×2</p>
             <input type="hidden" name="semester_id" value="{{ $semester->id }}">
             <div class="lc-fields">
               <label class="wide">Môn học<select name="course_id" required><option value="">Chọn môn học</option>

@@ -50,7 +50,7 @@ class DashboardController extends Controller
         return [
             'semester' => $selected ? [
                 'id' => $selected->id,
-                'label' => $selected->semester_name.' · '.$selected->academic_year,
+                'label' => $selected->displayName(),
                 'status' => $selected->status,
                 'start_date' => $selected->start_date?->format('Y-m-d'),
                 'end_date' => $selected->end_date?->format('Y-m-d'),
@@ -58,7 +58,7 @@ class DashboardController extends Controller
             ] : null,
             'semesters' => $semesters->map(fn (Semester $semester) => [
                 'id' => $semester->id,
-                'label' => $semester->semester_name.' · '.$semester->academic_year,
+                'label' => $semester->displayName(),
             ])->all(),
             'counts' => [
                 'nguoi-dung' => User::where('is_active', true)->count(),

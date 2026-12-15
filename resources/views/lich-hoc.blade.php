@@ -26,7 +26,7 @@
   <div class="lc-heading">
     <div>
       <h1>{{ $title }}</h1>
-      <p class="lc-sub">{{ $semester ? $semester->semester_name.' · '.$semester->academic_year : 'Chưa có học kỳ' }} @if ($semester) &nbsp; / &nbsp; {{ $semester->start_date->format('d/m/Y') }} – {{ $semester->end_date->format('d/m/Y') }} @endif</p>
+      <p class="lc-sub">{{ $semester?->displayName() ?? 'Chưa có học kỳ' }} @if ($semester) &nbsp; / &nbsp; {{ $semester->start_date->format('d/m/Y') }} – {{ $semester->end_date->format('d/m/Y') }} @endif</p>
     </div>
     <div class="lc-actions">
       @if ($admin && $dated)

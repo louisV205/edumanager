@@ -160,7 +160,7 @@
     <header class="topbar">
       <div class="brand"><span class="brand-mark">E</span> EduManager</div>
       <div class="top-actions">
-        <span class="term-select">{{ $semester ? $semester->semester_name." · ".$semester->academic_year : "Chưa có học kỳ hiện tại" }}</span>
+        <span class="term-select">{{ $semester?->displayName() ?? "Chưa có học kỳ hiện tại" }}</span>
 
         <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo" style="text-decoration:none; cursor:pointer;">◉@if ($hasUnread)<span class="notification-dot"></span>@endif</a>
         <a href="{{ route('sinhvien.hoso') }}" class="profile" style="text-decoration:none; cursor:pointer;"><div class="avatar">{{ mb_strtoupper(mb_substr($student->fullname, 0, 1)) }}</div><div class="profile-name">{{ $student->fullname }}<span class="profile-id">Sinh viên · {{ $student->student_code }}</span></div></a>
@@ -213,7 +213,7 @@
               <div class="welcome-description">Theo dõi lịch học, tiến độ tín chỉ và thông báo mới ngay tại Dashboard.</div>
             </div>
           </div>
-          <span class="term-badge">{{ $semester ? $semester->semester_name." · ".$semester->academic_year : "Chưa có học kỳ hiện tại" }}</span>
+          <span class="term-badge">{{ $semester?->displayName() ?? "Chưa có học kỳ hiện tại" }}</span>
         </section>
 
         <section class="kpi-row" aria-label="Tổng quan học tập">

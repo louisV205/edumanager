@@ -109,7 +109,7 @@
         <form method="GET" action="{{ route('sinhvien.ketqua') }}">
           <select class="term-select" name="semester_id" aria-label="Học kỳ" onchange="this.form.submit()">
             @forelse ($semesters as $term)
-              <option value="{{ $term->id }}" @selected($semester?->is($term))>{{ $term->semester_name }} · {{ $term->academic_year }}</option>
+              <option value="{{ $term->id }}" @selected($semester?->is($term))>{{ $term->displayName() }}</option>
             @empty
               <option>Chưa có học kỳ</option>
             @endforelse
@@ -139,7 +139,7 @@
       </aside>
       <main>
         @php
-          $termLabel = $semester ? $semester->semester_name . ' · ' . $semester->academic_year : 'Chưa có học kỳ';
+          $termLabel = $semester?->displayName() ?? 'Chưa có học kỳ';
           $formatScore = fn ($score) => $score === null ? '—' : number_format($score, 2, ',', '');
         @endphp
         <div class="breadcrumb">Sinh viên&nbsp; / &nbsp;<b>Kết quả học tập</b></div>

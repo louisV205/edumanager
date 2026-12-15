@@ -126,7 +126,7 @@
         <form method="GET" action="{{ route('sinhvien.dangky') }}">
           <select class="term-select" name="semester_id" aria-label="Học kỳ" onchange="this.form.submit()">
             @forelse ($semesters as $term)
-              <option value="{{ $term->id }}" @selected($semester?->is($term))>{{ $term->semester_name }} · {{ $term->academic_year }}</option>
+              <option value="{{ $term->id }}" @selected($semester?->is($term))>{{ $term->displayName() }}</option>
             @empty
               <option>Chưa có học kỳ</option>
             @endforelse
@@ -302,7 +302,7 @@
             <section class="card summary-card">
               <div class="summary-top">
                 <div class="eyebrow">Tóm tắt đăng ký</div>
-                <h2>{{ $semester ? $semester->semester_name . ' · ' . $semester->academic_year : 'Chưa có học kỳ' }}</h2>
+                <h2>{{ $semester?->displayName() ?? 'Chưa có học kỳ' }}</h2>
                 <div class="credit-total"><strong>{{ $creditTotal }}</strong><span>tín chỉ đã đăng ký</span></div>
                 @if ($period?->min_credits > 0)
                   <div class="student-credit-limit">Mục tiêu tối thiểu: {{ $period->min_credits }} tín chỉ</div>

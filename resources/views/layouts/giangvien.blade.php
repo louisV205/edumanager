@@ -30,7 +30,7 @@
             @if(isset($semesters) && count($semesters) > 0)
               @foreach($semesters as $sem)
                 <option value="{{ $sem->id }}" {{ isset($activeSemester) && $activeSemester->id === $sem->id ? 'selected' : '' }}>
-                  {{ preg_match('/\d{4}/', (string) $sem->semester_name) ? $sem->semester_name : ($sem->semester_name . ' · ' . $sem->academic_year) }}
+                  {{ $sem->displayName() }}
                 </option>
               @endforeach
             @else

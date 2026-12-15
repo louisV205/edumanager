@@ -52,6 +52,23 @@ class AdminDashboardTest extends TestCase
         $this->getJson(self::DASHBOARD.'?semester_id=999999')->assertUnprocessable()->assertJsonValidationErrors('semester_id');
     }
 
+    public function test_semester_labels_include_the_year_once_for_all_three_roles(): void
+    {
+        $this->seed();
+        $semester = Semester::where('is_active', true)->sole();
+        $this->assertSame('Học kỳ 1 · 2026–2027', $semester->displayName());
+        $semester->update(['semester_name' => 'Học kỳ 1 · 2026–2027', 'academic_year' => '2026-2027']);
+
+        $this->actingAs(User::where('role', 'admin')->firstOrFail())
+            ->getJson(self::DASHBOARD)->assertOk()->assertJsonPath('semester.label', 'Học kỳ 1 · 2026–2027');
+        $this->actingAs(User::whereUsername('GV00128')->sole())
+            ->get('/giang-vien/lop-hoc-phan')->assertOk()->assertViewHas('semesterName', 'Học kỳ 1')
+            ->assertViewHas('semesterBadge', 'Học kỳ 1 · 2026–2027');
+        $this->actingAs(User::whereUsername('22A10001')->sole())
+            ->get('/sinhvien/dashboard')->assertOk()->assertSee('Học kỳ 1 · 2026–2027')
+            ->assertDontSee('2026–2027 · 2026');
+    }
+
     public function test_dashboard_shows_registration_availability_only_for_the_selected_semester(): void
     {
         $this->seed();
