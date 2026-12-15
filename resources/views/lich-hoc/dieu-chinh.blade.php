@@ -49,7 +49,7 @@
           </select>
         </label>
       @endif
-      @include('lich-truong',['planning'=>false])
+      @include('lich-hoc.truong',['planning'=>false])
       <label class="wide">Lý do {{ $admin ? 'khi đổi lịch' : 'đề xuất' }}<textarea name="reason" maxlength="500" rows="2" @required(!$admin)></textarea></label>
       @if ($admin)<p class="lc-hint wide">Để xếp học bù, chọn “Có lịch” và đổi ngày của chính buổi nghỉ. Nếu chưa đủ buổi, lịch thi sẽ tạm ngưng.</p>@endif
     </div>
@@ -91,7 +91,7 @@
               @endforeach
             </select>
           </label>
-          @include('lich-truong',['planning'=>$planning])
+          @include('lich-hoc.truong',['planning'=>$planning])
           @unless ($planning)
             <label class="wide">Lý do thêm buổi<input name="reason" maxlength="500" required></label>
             <p class="lc-hint wide">Tăng số buổi của lớp thêm một. Nếu cần học bù, hãy đổi ngày của buổi đã nghỉ.</p>

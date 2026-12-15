@@ -14,7 +14,7 @@
 <header class="topbar">
     <a class="brand" href="/sinhvien/dashboard"><span class="brand-mark">E</span> EduManager</a>
     <div class="top-actions">
-        @include('lich-hoc-ky')
+        @include('portal.hoc-ky')
         @include('portal.actions')
       </div>
     </header>

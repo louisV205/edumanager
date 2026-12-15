@@ -43,7 +43,7 @@
     <a class="brand" href="{{ route('admin.preview.dashboard') }}"><span class="brand-mark">E</span> EduManager</a>
     <div class="top-actions">
         @if (in_array($screen,['lich-hoc','nguyen-vong','hoc-phi']))
-            @include('lich-hoc-ky')
+            @include('portal.hoc-ky')
         @elseif ($screen === 'dashboard')
             <form method="GET" action="{{ route('admin.preview.dashboard') }}">
                 <select class="term-select" name="semester_id" aria-label="Học kỳ đang xem" onchange="this.form.submit()" @disabled(!$semesters)>
