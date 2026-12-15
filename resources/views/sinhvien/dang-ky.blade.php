@@ -78,8 +78,8 @@
     .seatbar { height:4px; width:68px; background:#e8edf1; border-radius:4px; margin-top:5px; overflow:hidden; }
     .seatbar i { display:block; height:100%; background:#168c8c; border-radius:4px; }
     .seatbar i.warn { background:#e39a42; }
-    .btn-add { border:0; border-radius:7px; padding:7px 10px; background:#245b8f; color:#fff; font-size:11px; font-weight:600; white-space:nowrap; }
-    .btn-add:hover { background:#17324d; }
+    .btn-add { border:0; border-radius:7px; padding:7px 10px; background:#154678; color:#fff; font-size:11px; font-weight:600; white-space:nowrap; }
+    .btn-add:hover:not(:disabled) { background:#0d3156; }
     .table-foot { display:flex; justify-content:space-between; color:#73808d; padding:12px 20px; font-size:11px; border-top:1px solid #edf1f4; }
     .summary-card { overflow:hidden; }
     .summary-top { background:#17324d; color:#fff; padding:18px 18px 16px; }
@@ -111,7 +111,9 @@
     .message { padding:10px 14px; margin:0 0 14px; border-radius:8px; }
     .message.success { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 14px; background:#e8f6ee; color:#176347; }
     .message.error, .period-state.closed { background:#fff2ee; color:#9a3d27; }
-    .btn-add:disabled { cursor:default; opacity:.6; }
+    .btn-add:disabled { cursor:default; background:#475569; color:#fff; opacity:1; }
+    .btn-add.is-registered:disabled { background:#0f6b5b; color:#fff; }
+    .btn-add.is-taken:disabled { background:#334155; color:#fff; }
     .btn-cancel { border:1px solid #e3c6c0; border-radius:7px; background:#fff; color:#9a3d27; padding:5px 9px; }
     .pagination-links { display:flex; gap:12px; }
   </style>
@@ -278,7 +280,7 @@
                                 data-schedule="{{ $section->schedules->map(fn ($slot) => $slot->day_of_week_text.' · '.substr($slot->start_time, 0, 5).'–'.substr($slot->end_time, 0, 5).' · '.$slot->room)->implode("
 ") ?: 'Chưa xếp lịch' }}">
                             @csrf
-                            <button class="btn-add" type="submit" @disabled(!$student->canEnroll() || !$period || $billed || $sameCourse || !$eligible || $full || $alreadyRegistered || $section->rosterClosed() || in_array($section->id, $gradedIds))>
+                            <button @class(['btn-add', 'is-registered' => $alreadyRegistered, 'is-taken' => $sameCourse]) type="submit" @disabled(!$student->canEnroll() || !$period || $billed || $sameCourse || !$eligible || $full || $alreadyRegistered || $section->rosterClosed() || in_array($section->id, $gradedIds))>
                               {{ $alreadyRegistered ? 'Đã đăng ký' : ($sameCourse ? 'Đã có lớp' : (!$eligible ? 'Không đủ điều kiện' : ($full ? 'Đã đủ sĩ số' : '＋ Đăng ký'))) }}
                             </button>
                           </form>

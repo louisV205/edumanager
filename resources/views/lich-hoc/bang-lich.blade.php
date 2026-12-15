@@ -171,7 +171,7 @@
       @endif
     </div>
     @if (($admin || $teacher) && $dated)
-      @include('lich-dieu-chinh')
+      @include('lich-hoc.dieu-chinh')
     @endif
   @endif
 </div>

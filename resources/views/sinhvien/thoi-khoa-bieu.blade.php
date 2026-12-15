@@ -689,7 +689,7 @@
 
       <div class="top-actions">
 
-        @include('lich-hoc-ky')
+        @include('portal.hoc-ky')
 
 
 
@@ -766,7 +766,7 @@
 
       <!-- MAIN CONTENT -->
       <main>
-        @include('lich-hoc')
+        @include('lich-hoc.bang-lich')
       </main>
     </div>
   </div>

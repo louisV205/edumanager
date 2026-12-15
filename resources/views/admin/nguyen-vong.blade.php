@@ -94,7 +94,7 @@
               </select></label>
               <label>Mã lớp<input name="section_code" required maxlength="60" placeholder="Ví dụ MAT101.NV01"></label>
               <label>Sĩ số tối đa<input type="number" name="capacity" value="35" min="1" max="10000" required></label>
-              @include('lich-truong',['planning'=>true])
+              @include('lich-hoc.truong',['planning'=>true])
             </div>
             <footer><button class="lc-btn" type="button" data-close>Đóng</button><button class="lc-btn primary">Mở lớp và xếp lịch</button></footer>
           </form>

@@ -85,7 +85,7 @@ class RbacService
             return false;
         }
 
-        if (! Schema::hasTable('permissions') || ! Schema::hasTable('role_permissions') || ! DB::table('permissions')->exists()) {
+        if (! $this->hasDynamicRbacTables()) {
             return in_array($permissionCode, self::ROLE_PERMISSIONS[$user->role] ?? [], true);
         }
 
@@ -112,7 +112,7 @@ class RbacService
             return [];
         }
 
-        if (! Schema::hasTable('permissions') || ! Schema::hasTable('role_permissions') || ! DB::table('permissions')->exists()) {
+        if (! $this->hasDynamicRbacTables()) {
             return self::ROLE_PERMISSIONS[$user->role] ?? [];
         }
 
@@ -193,7 +193,7 @@ class RbacService
      */
     private function resolveUserRoleIds(User $user): array
     {
-        if (Schema::hasTable('user_roles')) {
+        if ($this->hasUserRolesTable()) {
             $assigned = DB::table('user_roles')
                 ->where('user_id', $user->id)
                 ->pluck('role_id')
@@ -212,5 +212,32 @@ class RbacService
         $fallbackId = Role::where('name', $user->role)->value('id');
 
         return $fallbackId ? [(int) $fallbackId] : [];
+    }
+
+    private function hasDynamicRbacTables(): bool
+    {
+        return $this->memoizeSchemaCheck('rbac.has_tables', fn (): bool => Schema::hasTable('permissions')
+            && Schema::hasTable('role_permissions')
+            && DB::table('permissions')->exists());
+    }
+
+    private function hasUserRolesTable(): bool
+    {
+        return $this->memoizeSchemaCheck('rbac.has_user_roles', fn (): bool => Schema::hasTable('user_roles'));
+    }
+
+    private function memoizeSchemaCheck(string $prefix, callable $resolver): bool
+    {
+        $request = app()->bound('request') ? app('request') : null;
+        $key = $prefix.'.'.DB::getDefaultConnection().'.'.DB::getDriverName();
+
+        if ($request && $request->attributes->has($key)) {
+            return (bool) $request->attributes->get($key);
+        }
+
+        $result = $resolver();
+        $request?->attributes->set($key, $result);
+
+        return $result;
     }
 }

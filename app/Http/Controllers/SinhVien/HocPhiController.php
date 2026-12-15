@@ -19,7 +19,7 @@ class HocPhiController extends Controller
             $data += $fees->details($data['semester']->id, $student->id);
         }
 
-        return view('sinhvien-hocphi', $data + compact('student'));
+        return view('sinhvien.hoc-phi', $data + compact('student'));
     }
 
     public function transfer(Request $request, int $invoice, HocPhiService $fees): RedirectResponse
