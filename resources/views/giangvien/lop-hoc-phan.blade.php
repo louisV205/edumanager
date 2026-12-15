@@ -14,11 +14,23 @@
         @endforeach
       </div>
     </section>
-    <div style="display:flex;flex-wrap:wrap;gap:12px;margin:20px 0">
-      <a class="btn-subtle" href="{{ route('giangvien.nhapdiem',['section'=>$group->section_code,'semester_id'=>$group->semester_id]) }}">Nhập điểm lớp</a>
-      <a class="btn-subtle" href="{{ route('giangvien.thoikhoabieu',['section'=>$group->section_code,'semester_id'=>$group->semester_id]) }}">Lịch giảng dạy</a>
-      <a class="btn-subtle" href="{{ route('giangvien.nhapdiem',['section'=>$group->section_code,'semester_id'=>$group->semester_id,'drafts'=>0]) }}">Lịch sử lưu</a>
-      <a class="btn-subtle" href="{{ route('giangvien.roster',['section'=>$group,'export'=>'csv']) }}">Tải danh sách CSV</a>
+    <div class="roster-actions" role="group" aria-label="Thao tác lớp học phần">
+      <a class="btn-save-grade" href="{{ route('giangvien.nhapdiem',['section'=>$group->section_code,'semester_id'=>$group->semester_id]) }}">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>
+        Nhập điểm lớp
+      </a>
+      <a class="btn-draft" href="{{ route('giangvien.thoikhoabieu',['section'=>$group->section_code,'semester_id'=>$group->semester_id]) }}">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>
+        Lịch giảng dạy
+      </a>
+      <a class="btn-draft" href="{{ route('giangvien.nhapdiem',['section'=>$group->section_code,'semester_id'=>$group->semester_id,'drafts'=>0]) }}">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4-1v5l3 2"/></svg>
+        Lịch sử lưu
+      </a>
+      <a class="btn-draft" href="{{ route('giangvien.roster',['section'=>$group,'export'=>'csv']) }}">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        Tải danh sách CSV
+      </a>
     </div>
     <section style="overflow:auto;background:white;border-radius:14px;padding:18px">
       <h2>Danh sách sinh viên</h2>
