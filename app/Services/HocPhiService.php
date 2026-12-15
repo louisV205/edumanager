@@ -23,7 +23,21 @@ class HocPhiService
 
     public static function available(): bool
     {
-        return DB::getDriverName() === 'mysql' && Schema::hasColumn('payments', 'reviewed_by');
+        if (DB::getDriverName() !== 'mysql') {
+            return false;
+        }
+
+        $request = app()->bound('request') ? app('request') : null;
+        $key = 'hocphi.available.'.DB::getDefaultConnection();
+
+        if ($request && $request->attributes->has($key)) {
+            return (bool) $request->attributes->get($key);
+        }
+
+        $available = Schema::hasColumn('payments', 'reviewed_by');
+        $request?->attributes->set($key, $available);
+
+        return $available;
     }
 
     public static function year(string $year): string

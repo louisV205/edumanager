@@ -18,7 +18,21 @@ class LichHocService
 {
     public static function available(): bool
     {
-        return DB::getDriverName() === 'mysql' && Schema::hasTable('section_sessions');
+        if (DB::getDriverName() !== 'mysql') {
+            return false;
+        }
+
+        $request = app()->bound('request') ? app('request') : null;
+        $key = 'lichhoc.available.'.DB::getDefaultConnection();
+
+        if ($request && $request->attributes->has($key)) {
+            return (bool) $request->attributes->get($key);
+        }
+
+        $available = Schema::hasTable('section_sessions');
+        $request?->attributes->set($key, $available);
+
+        return $available;
     }
 
     public static function save(callable $action): mixed
