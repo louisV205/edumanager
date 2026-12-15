@@ -675,7 +675,7 @@
   </style>
   <link rel="stylesheet" href="{{ asset('css/student-ui.css') }}">
   <script src="{{ asset('js/student-ui.js') }}" defer></script>
-</head>
+<link rel="stylesheet" href="{{ asset('css/lich-hoc.css') }}"></head>
 
 <body class="student-portal student-thoi-khoa-bieu">
   <div class="app">
@@ -689,15 +689,7 @@
 
       <div class="top-actions">
 
-        <form method="GET" action="{{ route('sinhvien.thoikhoabieu') }}">
-          <select class="term-select" name="semester_id" aria-label="Học kỳ" onchange="this.form.submit()">
-            @forelse ($semesters as $term)
-              <option value="{{ $term->id }}" @selected($semester?->is($term))>{{ $term->semester_name }} · {{ $term->academic_year }}</option>
-            @empty
-              <option>Chưa có học kỳ</option>
-            @endforelse
-          </select>
-        </form>
+        @include('lich-hoc-ky')
 
 
 
@@ -705,7 +697,7 @@
            class="icon-button notification-button"
            aria-label="Thông báo"
            style="text-decoration:none; cursor:pointer;">
-          ♧
+          ◉
           @if (auth()->user()->hasUnreadNotifications())<span class="notification-dot"></span>@endif
         </a>
 
@@ -740,17 +732,17 @@
             Dashboard
           </a>
 
-          <a href="{{ route('sinhvien.dangky') }}"">
+          <a href="{{ route('sinhvien.dangky') }}">
             <span class="nav-icon">▤</span>
             Đăng ký học phần
           </a>
 
-          <a class="active" href="{{ route('sinhvien.thoikhoabieu') }}" aria-current="page"">
+          <a class="active" href="{{ route('sinhvien.thoikhoabieu') }}" aria-current="page">
             <span class="nav-icon">▦</span>
             Thời khóa biểu
           </a>
 
-          <a href="{{ route('sinhvien.ketqua') }}"">
+          <a href="{{ route('sinhvien.ketqua') }}">
             <span class="nav-icon">◷</span>
             Kết quả học tập
           </a>
@@ -759,6 +751,7 @@
             <span class="nav-icon">◉</span>
             Thông báo
           </a>
+          <a href="{{ route('sinhvien.hocphi') }}"><span class="nav-icon">₫</span>Học phí &amp; thanh toán</a>
 
         </nav>
 
@@ -773,115 +766,7 @@
 
       <!-- MAIN CONTENT -->
       <main>
-        @php $scheduleParams = ['semester_id' => $semester?->id, 'section_id' => $sectionId ?: null]; @endphp
-        <div class="breadcrumb">Sinh viên&nbsp; / &nbsp;<b>Thời khóa biểu</b></div>
-        <section class="page-heading">
-          <div><h1>Thời khóa biểu</h1><p class="subtitle">Theo dõi lịch học cá nhân theo tuần trong học kỳ đã chọn.</p></div>
-          <span class="term-badge">{{ $semester ? $semester->semester_name . ' · ' . $semester->academic_year : 'Chưa có học kỳ' }}</span>
-        </section>
-
-        <section class="week-toolbar">
-          <div class="week-navigation">
-            <a class="nav-button" href="{{ route('sinhvien.thoikhoabieu', $scheduleParams + ['week' => $weekStart->subWeek()->toDateString()]) }}" aria-label="Tuần trước">‹</a>
-            <a class="today-button" href="{{ route('sinhvien.thoikhoabieu', $scheduleParams + ['week' => $today->toDateString()]) }}">Hôm nay</a>
-            <a class="nav-button" href="{{ route('sinhvien.thoikhoabieu', $scheduleParams + ['week' => $weekStart->addWeek()->toDateString()]) }}" aria-label="Tuần sau">›</a>
-            <span class="week-range">{{ $weekStart->format('d/m/Y') }} – {{ $weekEnd->format('d/m/Y') }}</span>
-          </div>
-          <form class="toolbar-filters" method="GET" action="{{ route('sinhvien.thoikhoabieu') }}">
-            <input type="hidden" name="semester_id" value="{{ $semester?->id }}">
-            <input type="hidden" name="week" value="{{ $weekStart->toDateString() }}">
-            <select class="filter-select" name="section_id" aria-label="Lọc học phần" onchange="this.form.submit()">
-              <option value="">Tất cả học phần</option>
-              @foreach ($registered as $section)
-                <option value="{{ $section->id }}" @selected($sectionId === $section->id)>{{ $section->section_code }} · {{ $section->course?->course_name }}</option>
-              @endforeach
-            </select>
-            @if ($events)
-              <a class="student-action" href="{{ route('sinhvien.thoikhoabieu', $scheduleParams + ['week' => $weekStart->toDateString(), 'export' => 'csv']) }}">Tải lịch CSV</a>
-            @else
-              <button type="button" class="student-action" disabled>Tải lịch CSV</button>
-            @endif
-          </form>
-        </section>
-
-        <section class="calendar-card">
-          <div class="calendar-heading">
-            <div><div class="calendar-title">Lịch học trong tuần</div><div class="calendar-subtitle">Thứ Hai, {{ $weekStart->format('d/m') }} – Chủ Nhật, {{ $weekEnd->format('d/m/Y') }}</div></div>
-            <div class="calendar-legend">
-              <span class="legend-item"><i class="legend-swatch"></i>Lịch học</span>
-              <span class="legend-item"><i class="legend-swatch today"></i>Hôm nay</span>
-            </div>
-          </div>
-          <div class="calendar-scroll">
-            <div class="week-header">
-              <div class="time-heading">Giờ học</div>
-              @foreach ($days as $day)
-                <div @class(['day-heading', 'today' => $day['date']->isSameDay($today)])>
-                  <span>{{ $day['label'] }}</span>
-                  <span class="day-number">{{ $day['date']->day }}</span>
-                </div>
-              @endforeach
-            </div>
-            @forelse ($slots as $time => $daySlots)
-              <div class="calendar-row">
-                <div class="time-label">{{ $time }}</div>
-                @foreach ($days as $dayNumber => $day)
-                  <div @class(['day-cell', 'today' => $day['date']->isSameDay($today)])>
-                    @forelse ($daySlots[$dayNumber] ?? [] as $event)
-                      <button type="button" class="class-block student-class-button" data-student-details
-                              data-course="{{ $event['section']->course?->course_name }}"
-                              data-code="{{ $event['section']->section_code }}"
-                              data-lecturer="{{ $event['section']->lecturer?->fullname ?? 'Chưa phân công' }}"
-                              data-room="{{ $event['slot']->room }}"
-                              data-schedule="{{ $day['label'] }} · {{ $day['date']->format('d/m/Y') }} · {{ $time }}"
-                              data-credits="{{ $event['section']->course?->credits ?? 0 }} tín chỉ">
-                        <span class="block-name">{{ $event['section']->course?->course_name }}</span>
-                        <span class="block-code">{{ $event['section']->section_code }}</span>
-                        <span class="block-detail">{{ $event['section']->lecturer?->fullname ?? 'Chưa phân công' }}<br>{{ $event['slot']->room }}</span>
-                      </button>
-                    @empty
-                      <div class="empty-slot">—</div>
-                    @endforelse
-                  </div>
-                @endforeach
-              </div>
-            @empty
-              <p class="calendar-empty">Không có lịch học trong tuần này.</p>
-            @endforelse
-          </div>
-        </section>
-
-        <section class="bottom-grid">
-          <div class="bottom-card">
-            <div class="bottom-title">Tổng quan tuần</div>
-            <div class="lesson-summary">
-              <span class="summary-icon" aria-hidden="true">▦</span>
-              <div><div class="summary-value">{{ count($events) }} buổi học</div><div class="summary-label">{{ $creditTotal }} tín chỉ · {{ $classes->count() }} lớp học phần</div></div>
-            </div>
-          </div>
-          <div class="bottom-card">
-            <div class="bottom-title">Buổi học tiếp theo trong tuần</div>
-            @if ($nextClass)
-              <div class="bottom-subtitle">{{ $nextClass['start']->format('d/m/Y') }}</div>
-              <div class="next-class">
-                <span class="next-time">{{ $nextClass['start']->format('H:i') }}</span>
-                <div>
-                  <div class="next-name">{{ $nextClass['section']->course?->course_name }} · {{ $nextClass['section']->section_code }}</div>
-                  <div class="next-detail">{{ $nextClass['slot']->room }}</div>
-                </div>
-              </div>
-            @else
-              <div class="bottom-subtitle">Không có buổi học tiếp theo trong tuần này.</div>
-            @endif
-          </div>
-          <div class="bottom-card">
-            <div class="bottom-title">Ngày không có lịch</div>
-            <div class="lesson-summary">
-              <span class="summary-icon" aria-hidden="true">✓</span>
-              <div><div class="summary-value">{{ count($freeDays) }} ngày</div><div class="summary-label">{{ implode(' · ', array_column($freeDays, 'label')) }}</div></div>
-            </div>
-          </div>
-        </section>
+        @include('lich-hoc')
       </main>
     </div>
   </div>

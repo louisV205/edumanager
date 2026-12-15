@@ -1,32 +1,37 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
-use App\Http\Controllers\GiangVien\DashboardController as GiangVienDashboardController;
-use App\Http\Controllers\GiangVien\LopHocPhanController as GiangVienLopHocPhanController;
-use App\Http\Controllers\GiangVien\ThoiKhoaBieuController as GiangVienThoiKhoaBieuController;
-use App\Http\Controllers\GiangVien\DiemController as GiangVienDiemController;
-use App\Http\Controllers\GiangVien\ThongBaoController as GiangVienThongBaoController;
-use App\Http\Controllers\GiangVien\HoSoController as GiangVienHoSoController;
+use App\Http\Controllers\Admin\CourseController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HocKyController as AdminHocKyController;
+use App\Http\Controllers\Admin\HocPhiController as AdminFees;
+use App\Http\Controllers\Admin\LichHocController;
 use App\Http\Controllers\Admin\LopHocPhanController as AdminLopHocPhanController;
+use App\Http\Controllers\Admin\NguyenVongController;
+use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\RegistrationPeriodController;
 use App\Http\Controllers\Admin\ThongBaoController as AdminThongBaoController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
-use App\Http\Middleware\EnsureLecturer;
-use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Admin\ProfileController;
-use App\Http\Controllers\Admin\CourseController;
-use App\Http\Controllers\Admin\RegistrationPeriodController;
-use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\GiangVien\DashboardController as GiangVienDashboardController;
+use App\Http\Controllers\GiangVien\DiemController as GiangVienDiemController;
+use App\Http\Controllers\GiangVien\HoSoController as GiangVienHoSoController;
+use App\Http\Controllers\GiangVien\LopHocPhanController as GiangVienLopHocPhanController;
+use App\Http\Controllers\GiangVien\RosterController;
+use App\Http\Controllers\GiangVien\ThoiKhoaBieuController as GiangVienThoiKhoaBieuController;
+use App\Http\Controllers\GiangVien\ThongBaoController as GiangVienThongBaoController;
 use App\Http\Controllers\SinhVien\DashboardController as StudentDashboardController;
 use App\Http\Controllers\SinhVien\HocPhanController;
+use App\Http\Controllers\SinhVien\HocPhiController as StudentFees;
 use App\Http\Controllers\SinhVien\HoSoController as StudentProfileController;
 use App\Http\Controllers\SinhVien\KetQuaHocTapController;
 use App\Http\Controllers\SinhVien\ThongBaoController as StudentNotificationController;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureLecturer;
 use App\Http\Middleware\EnsureStudent;
 use App\Models\Semester;
+use Illuminate\Support\Facades\Route;
 
 // --- AUTHENTICATION ROUTES ---
 Route::get('/', function () {
@@ -49,9 +54,13 @@ Route::middleware(['auth', EnsureLecturer::class])->prefix('giang-vien')->name('
     Route::get('/dashboard', [GiangVienDashboardController::class, 'index'])->name('dashboard');
     Route::get('/lop-hoc-phan', [GiangVienLopHocPhanController::class, 'index'])->name('lophocphan');
     Route::get('/thoi-khoa-bieu', [GiangVienThoiKhoaBieuController::class, 'index'])->name('thoikhoabieu');
+    Route::get('/lop-hoc-phan/{section}', RosterController::class)->whereNumber('section')->name('roster');
+    Route::post('/nhap-diem/ban-nhap/{version}', [GiangVienDiemController::class, 'restore'])->whereNumber('version')->name('restore');
+    Route::post('/thoi-khoa-bieu/yeu-cau', [GiangVienThoiKhoaBieuController::class, 'requestChange'])->name('thoikhoabieu.request');
     Route::get('/nhap-diem', [GiangVienDiemController::class, 'index'])->name('nhapdiem');
     Route::post('/nhap-diem', [GiangVienDiemController::class, 'store'])->name('nhapdiem.store');
     Route::get('/thong-bao', [GiangVienThongBaoController::class, 'index'])->name('thongbao');
+    Route::post('/thong-bao/luu-tru/{id}', ArchiveController::class)->whereNumber('id')->name('thongbao.archive');
     Route::post('/thong-bao/doc/{id}', [GiangVienThongBaoController::class, 'markRead'])->name('thongbao.read');
     Route::post('/thong-bao/doc-tat-ca', [GiangVienThongBaoController::class, 'markAllRead'])->name('thongbao.readall');
     Route::get('/ho-so', [GiangVienHoSoController::class, 'index'])->name('hoso');
@@ -78,12 +87,31 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     Route::post('/thong-bao/{id}/len-lich', [AdminThongBaoController::class, 'schedule'])->name('thongbao.schedule');
     Route::delete('/thong-bao/{id}', [AdminThongBaoController::class, 'destroy'])->name('thongbao.destroy');
 
+    Route::get('/lich-hoc', [LichHocController::class, 'index'])->name('lichhoc');
+    Route::post('/lich-hoc/tao-lich', [LichHocController::class, 'generate'])->name('lichhoc.generate');
+    Route::post('/lich-hoc/buoi', [LichHocController::class, 'store'])->name('lichhoc.store');
+    Route::patch('/lich-hoc/buoi/{session}', [LichHocController::class, 'update'])->whereNumber('session')->name('lichhoc.update');
+    Route::post('/lich-hoc/ngay-nghi', [LichHocController::class, 'holiday'])->name('lichhoc.holiday');
+    Route::post('/lich-hoc/yeu-cau/{change}', [LichHocController::class, 'review'])->whereNumber('change')->name('lichhoc.review');
+    Route::get('/lop-nguyen-vong', [NguyenVongController::class, 'index'])->name('nguyenvong');
+    Route::post('/lop-nguyen-vong', [NguyenVongController::class, 'store'])->name('nguyenvong.store');
+    Route::patch('/lop-nguyen-vong/{wish}', [NguyenVongController::class, 'review'])->whereNumber('wish')->name('nguyenvong.review');
+
+    Route::get('/hoc-phi', [AdminFees::class, 'index'])->name('hocphi');
+    Route::post('/hoc-phi/don-gia', [AdminFees::class, 'rate'])->name('hocphi.rate');
+    Route::post('/hoc-phi/chot', [AdminFees::class, 'finalize'])->name('hocphi.finalize');
+    Route::patch('/hoc-phi/giao-dich/{payment}', [AdminFees::class, 'review'])->whereNumber('payment')->name('hocphi.review');
+
+    Route::patch('/tai-khoan', [UserController::class, 'contact'])->name('contact');
     Route::view('/tai-khoan', 'admin.ho-so', ['screen' => 'tai-khoan'])->name('hoso');
 });
 
 // --- LUỒNG SINH VIÊN ---
 Route::middleware(['auth', EnsureStudent::class])->prefix('sinhvien')->name('sinhvien.')->group(function () {
     Route::get('/dashboard', StudentDashboardController::class)->name('dashboard');
+    Route::get('/hoc-phi', [StudentFees::class, 'index'])->name('hocphi');
+    Route::post('/hoc-phi/{invoice}/chuyen-khoan', [StudentFees::class, 'transfer'])->whereNumber('invoice')->name('hocphi.transfer');
+    Route::post('/nguyen-vong', [HocPhanController::class, 'wish'])->name('nguyenvong');
     Route::get('/dang-ky', [HocPhanController::class, 'index'])->name('dangky');
     Route::post('/dang-ky/{section}', [HocPhanController::class, 'store'])->whereNumber('section')->name('dangky.store');
     Route::delete('/dang-ky/{section}', [HocPhanController::class, 'destroy'])->whereNumber('section')->name('dangky.destroy');
@@ -92,6 +120,7 @@ Route::middleware(['auth', EnsureStudent::class])->prefix('sinhvien')->name('sin
     Route::get('/ho-so', [StudentProfileController::class, 'index'])->name('hoso');
     Route::post('/ho-so/cap-nhat-lien-he', [StudentProfileController::class, 'updateContact'])->name('hoso.update');
     Route::get('/thong-bao', [StudentNotificationController::class, 'index'])->name('thongbao');
+    Route::post('/thong-bao/luu-tru/{id}', ArchiveController::class)->whereNumber('id')->name('thongbao.archive');
     Route::post('/thong-bao/doc/{id}', [StudentNotificationController::class, 'markRead'])->whereNumber('id')->name('thongbao.read');
     Route::post('/thong-bao/doc-tat-ca', [StudentNotificationController::class, 'markAllRead'])->name('thongbao.readall');
 });
@@ -101,7 +130,6 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.pr
 
     Route::get('/', [DashboardController::class, 'show'])->name('dashboard');
 
-    $catalogs['nguoi-dung']['rows'] = [];
     Route::get('/dot-dang-ky', function () use ($catalogs) {
         $screen = 'dot-dang-ky';
         $catalog = $catalogs[$screen];
@@ -128,6 +156,7 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('api/admin/nguoi-dung')-
     Route::get('/{user}', [UserController::class, 'show'])->whereNumber('user')->name('show');
     Route::patch('/{user}', [UserController::class, 'update'])->whereNumber('user')->name('update');
     Route::patch('/{user}/trang-thai', [UserController::class, 'status'])->whereNumber('user')->name('status');
+    Route::post('/{user}/huong-dan', [UserController::class, 'guide'])->middleware('throttle:6,1')->whereNumber('user')->name('guide');
     Route::patch('/{user}/mat-khau', [UserController::class, 'password'])->whereNumber('user')->name('password');
     Route::delete('/{user}', [UserController::class, 'destroy'])->whereNumber('user')->name('destroy');
 });

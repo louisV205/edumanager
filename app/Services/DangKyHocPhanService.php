@@ -104,7 +104,12 @@ class DangKyHocPhanService
 
         Semester::whereHas('sections', fn ($q) => $q->whereKey($sectionId))->sharedLock()->firstOrFail();
 
-        return CourseSection::whereKey($sectionId)->lockForUpdate()->firstOrFail();
+        $section = CourseSection::whereKey($sectionId)->lockForUpdate()->firstOrFail();
+        if (HocPhiService::available() && DB::table('tuition_invoices')->where('student_id', $student->id)->where('semester_id', $section->semester_id)->exists()) {
+            throw ValidationException::withMessages(['hoc_phan' => 'Học phí học kỳ này đã chốt. Vui lòng liên hệ Phòng Đào tạo.']);
+        }
+
+        return $section;
     }
 
     private function dotDangMo(CourseSection $section): RegistrationPeriod
@@ -146,6 +151,11 @@ class DangKyHocPhanService
 
     private function kiemTraTrungLich(Collection $classes, CourseSection $section): void
     {
+        // Với hai lớp đã xếp lịch theo ngày, trigger đăng ký kiểm tra buổi thực tế và cả lịch thi.
+        if (LichHocService::available() && DB::table('section_sessions')->where('section_id', $section->id)->exists()) {
+            $dated = DB::table('section_sessions')->whereIn('section_id', $classes->modelKeys())->distinct()->pluck('section_id');
+            $classes = $classes->whereNotIn('id', $dated);
+        }
         $targetSlots = $section->schedules;
 
         foreach ($classes as $registered) {

@@ -55,10 +55,11 @@ class GradebookService
             $activeGrades = $section->grades()->whereIn('student_id', $ids);
             $complete = (clone $activeGrades)->complete()->count();
             if ($action !== 'draft' && $complete !== $ids->count()) {
-                $section->grade_status = $activeGrades->exists() ? 'Đang nhập' : 'Chưa nhập';
-                $section->save();
+                if ($action === 'publish' || ! $updates) {
+                    throw ValidationException::withMessages(['grades' => 'Chưa đủ điểm của cả lớp. Hãy nhập đủ điểm trước khi hoàn tất.']);
+                }
                 $incompleteForFinish = true;
-                return;
+                $action = 'draft';
             }
 
             if ($action === 'publish') {
@@ -73,11 +74,37 @@ class GradebookService
                 $section->grade_status = $activeGrades->exists() ? 'Đang nhập' : 'Chưa nhập';
             }
             $section->save();
+            $saved = $activeGrades->get()->keyBy('student_id');
+            $snapshot = $ids->mapWithKeys(fn ($id) => [$id => [
+                'attendance' => $saved->get($id)?->attendance_score,
+                'midterm' => $saved->get($id)?->midterm_score,
+                'final_exam' => $saved->get($id)?->final_exam_score,
+            ]]);
+            DB::table('grade_versions')->insert([
+                'section_id' => $section->id, 'lecturer_id' => $lecturer->id, 'action' => $action,
+                'scores' => $snapshot->toJson(JSON_THROW_ON_ERROR), 'created_at' => now(),
+            ]);
         });
 
         if ($incompleteForFinish) {
             throw ValidationException::withMessages(['grades' => 'Đã lưu tạm điểm vừa nhập, nhưng chưa đủ điểm của cả lớp để hoàn tất. Hãy nhập đủ điểm tất cả sinh viên hoặc dùng Lưu nháp.']);
         }
+    }
+
+    public function restore(Lecturer $lecturer, int $version): string
+    {
+        return DB::transaction(function () use ($lecturer, $version) {
+            $item = DB::table('grade_versions')->where('lecturer_id', $lecturer->id)->where('action', 'draft')->find($version);
+            abort_unless($item, 404);
+            $section = CourseSection::where('lecturer_id', $lecturer->id)->lockForUpdate()->findOrFail($item->section_id);
+            $scores = json_decode($item->scores, true, flags: JSON_THROW_ON_ERROR);
+            if (count($scores) !== $section->enrollments()->registered()->count()) {
+                throw ValidationException::withMessages(['grades' => 'Danh sách lớp đã thay đổi. Không thể khôi phục bản nháp này.']);
+            }
+            $this->save($lecturer, $section->section_code, $scores, 'draft');
+
+            return $section->section_code;
+        });
     }
 
     private function scores(array $row): array

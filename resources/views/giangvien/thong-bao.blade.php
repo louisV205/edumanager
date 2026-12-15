@@ -55,8 +55,8 @@
           </a>
           <a href="{{ route('giangvien.thongbao', ['tab' => 'read', 'keyword' => $keyword]) }}" 
              class="notice-tab-btn {{ $currentTab === 'read' ? 'active' : '' }}">
-            Đã đọc
-          </a>
+            Đã đọc</a>
+          <a class="notice-tab-btn {{ $currentTab === 'archived' ? 'active' : '' }}" href="{{ route('giangvien.thongbao',['tab'=>'archived','keyword'=>$keyword]) }}">Lưu trữ</a>
 
         </div>
 
@@ -125,7 +125,9 @@
         @endif
 
         <div class="notice-detail-actions">
-          @if($selectedNotice['is_unread'])
+          @if($currentTab==='archived')
+            <span>Đã lưu trữ</span>
+          @elseif($selectedNotice['is_unread'])
             <form method="POST" action="{{ route('giangvien.thongbao.read', $selectedNotice['id']) }}" style="display: inline;">
               @csrf
               <input type="hidden" name="tab" value="{{ $currentTab }}">
@@ -136,6 +138,10 @@
             <button type="button" class="btn-notice-primary" style="background: #16a34a; cursor: default;" disabled>✓ Đã đọc</button>
           @endif
 
+          <form method="post" action="{{ route('giangvien.thongbao.archive',$selectedId) }}">
+            @csrf
+            <button class="btn-notice-secondary" name="archive" value="{{ (int) ($currentTab !== 'archived') }}">{{ $currentTab === 'archived' ? 'Khôi phục' : 'Lưu trữ' }}</button>
+          </form>
           @if(!empty($selectedNotice['action_link']))
             <a href="{{ $selectedNotice['action_link'] }}" class="btn-notice-secondary">
               {{ $selectedNotice['action_text'] }}

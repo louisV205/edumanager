@@ -94,7 +94,7 @@ class User extends Authenticatable
 
     public function hasUnreadNotifications(): bool
     {
-        return $this->notifications()->published()->wherePivot('is_read', false)->exists();
+        return $this->notifications()->published()->wherePivotNull('archived_at')->wherePivot('is_read', false)->exists();
     }
 
     public function notifications()

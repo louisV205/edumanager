@@ -160,9 +160,9 @@
     <header class="topbar">
       <div class="brand"><span class="brand-mark">E</span> EduManager</div>
       <div class="top-actions">
-        <select class="term-select" aria-label="Học kỳ"><option>{{ $semester ? $semester->semester_name." · ".$semester->academic_year : "Chưa có học kỳ hiện tại" }}</option></select>
+        <span class="term-select">{{ $semester?->displayName() ?? "Chưa có học kỳ hiện tại" }}</span>
 
-        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo" style="text-decoration:none; cursor:pointer;">♧@if ($hasUnread)<span class="notification-dot"></span>@endif</a>
+        <a href="{{ route('sinhvien.thongbao') }}" class="icon-button notification-button" aria-label="Thông báo" style="text-decoration:none; cursor:pointer;">◉@if ($hasUnread)<span class="notification-dot"></span>@endif</a>
         <a href="{{ route('sinhvien.hoso') }}" class="profile" style="text-decoration:none; cursor:pointer;"><div class="avatar">{{ mb_strtoupper(mb_substr($student->fullname, 0, 1)) }}</div><div class="profile-name">{{ $student->fullname }}<span class="profile-id">Sinh viên · {{ $student->student_code }}</span></div></a>
         <form method="POST" action="{{ route('logout') }}" data-student-confirm="logout">
           @csrf
@@ -176,11 +176,18 @@
         <div class="side-label">Không gian sinh viên</div>
         <nav class="nav" aria-label="Điều hướng chính">
           <a class="active" href="{{ route('sinhvien.dashboard') }}" aria-current="page"><span class="nav-icon">⌂</span>Dashboard</a>
-          <a href="{{ route('sinhvien.dangky') }}""><span class="nav-icon">▤</span>Đăng ký học phần</a>
-          <a href="{{ route('sinhvien.thoikhoabieu') }}""><span class="nav-icon">▦</span>Thời khóa biểu</a>
-          <a href="{{ route('sinhvien.ketqua') }}""><span class="nav-icon">◷</span>Kết quả học tập</a>
+          <a href="{{ route('sinhvien.dangky') }}"><span class="nav-icon">▤</span>Đăng ký học phần</a>
+          <a href="{{ route('sinhvien.thoikhoabieu') }}"><span class="nav-icon">▦</span>Thời khóa biểu</a>
+          <a href="{{ route('sinhvien.ketqua') }}"><span class="nav-icon">◷</span>Kết quả học tập</a>
           <a href="{{ route('sinhvien.thongbao') }}"><span class="nav-icon">◉</span>Thông báo</a>
+          <a href="{{ route('sinhvien.hocphi') }}"><span class="nav-icon">₫</span>Học phí &amp; thanh toán</a>
         </nav>
+        @if($bill)
+          <a class="sidebar-note" style="display:block;text-decoration:none" href="{{ route('sinhvien.hocphi') }}">
+            <strong>{{ $bill->invoice_id ? 'Còn phải đóng' : 'Học phí dự kiến' }}</strong>
+            <p>{{ \App\Services\HocPhiService::money($bill->invoice_id ? $bill->balance : $bill->total_amount) }} · {{ \App\Services\HocPhiService::STATES[$bill->state] }}</p>
+          </a>
+        @endif
         <div class="sidebar-note">
           <strong>Hỗ trợ sinh viên</strong>
           <p>Xem lịch học, kết quả và các thông báo mới nhất tại một nơi.</p>
@@ -195,7 +202,7 @@
             <h1>Chào {{ $student->fullname }}!</h1>
             <p class="subtitle">Đây là tổng quan học tập của bạn trong học kỳ hiện tại.</p>
           </div>
-          <a href="{{ route('sinhvien.thoikhoabieu') }}"" class="outline-button" style="text-decoration:none; cursor:pointer;">▦&nbsp; Xem thời khóa biểu</a>
+          <a href="{{ route('sinhvien.thoikhoabieu') }}" class="outline-button" style="text-decoration:none; cursor:pointer;">▦&nbsp; Xem thời khóa biểu</a>
         </section>
 
         <section class="welcome-banner">
@@ -206,7 +213,7 @@
               <div class="welcome-description">Theo dõi lịch học, tiến độ tín chỉ và thông báo mới ngay tại Dashboard.</div>
             </div>
           </div>
-          <span class="term-badge">{{ $semester ? $semester->semester_name." · ".$semester->academic_year : "Chưa có học kỳ hiện tại" }}</span>
+          <span class="term-badge">{{ $semester?->displayName() ?? "Chưa có học kỳ hiện tại" }}</span>
         </section>
 
         <section class="kpi-row" aria-label="Tổng quan học tập">
@@ -235,7 +242,7 @@
                   <h2 class="card-title">Lịch học sắp tới</h2>
                   <div class="card-subtitle">Các lớp học trong tuần này</div>
                 </div>
-                <a class="text-link" href="{{ route('sinhvien.thoikhoabieu') }}"">Xem toàn bộ lịch&nbsp; →</a>
+                <a class="text-link" href="{{ route('sinhvien.thoikhoabieu') }}">Xem toàn bộ lịch&nbsp; →</a>
               </div>
               <div class="schedule-list">
                 @forelse ($events as $event)
@@ -287,7 +294,7 @@
             <section class="card registration-card">
               <div class="registration-label"><span class="registration-icon">◷</span>Đăng ký học phần</div>
               <p>{{ $period ? "Đợt đăng ký học phần đang mở. Chọn lớp còn chỗ và kiểm tra lịch học trước khi xác nhận." : "Hiện không có đợt đăng ký đang mở cho học kỳ này." }}</p>
-              <a href="{{ route('sinhvien.dangky') }}"" class="primary-button" style="display:block; text-align:center; text-decoration:none;">Đến trang đăng ký&nbsp; →</a>
+              <a href="{{ route('sinhvien.dangky') }}" class="primary-button" style="display:block; text-align:center; text-decoration:none;">Đến trang đăng ký&nbsp; →</a>
             </section>
 
             <!-- Truy cập nhanh -->
@@ -300,17 +307,17 @@
               </div>
 
               <div class="quick-grid">
-                <a href="{{ route('sinhvien.dangky') }}"" class="quick-card">
+                <a href="{{ route('sinhvien.dangky') }}" class="quick-card">
                   <span class="quick-icon">▤</span>
                   <span class="quick-name">Đăng ký học phần</span>
                 </a>
 
-                <a href="{{ route('sinhvien.thoikhoabieu') }}"" class="quick-card">
+                <a href="{{ route('sinhvien.thoikhoabieu') }}" class="quick-card">
                   <span class="quick-icon">▦</span>
                   <span class="quick-name">Thời khóa biểu</span>
                 </a>
 
-                <a href="{{ route('sinhvien.ketqua') }}"" class="quick-card">
+                <a href="{{ route('sinhvien.ketqua') }}" class="quick-card">
                   <span class="quick-icon">◷</span>
                   <span class="quick-name">Kết quả học tập</span>
                 </a>

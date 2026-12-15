@@ -73,7 +73,7 @@
         <select name="semester_id" class="semester-select" aria-label="Lọc theo học kỳ" onchange="document.getElementById('sectionFilterForm').submit()">
           <option value="">Tất cả học kỳ</option>
           @foreach($semesters as $semOpt)
-            <option value="{{ $semOpt->id }}" {{ (string) $semesterFilter === (string) $semOpt->id ? 'selected' : '' }}>{{ $semOpt->semester_name }} · {{ $semOpt->academic_year }}</option>
+            <option value="{{ $semOpt->id }}" {{ (string) $semesterFilter === (string) $semOpt->id ? 'selected' : '' }}>{{ $semOpt->displayName() }}</option>
           @endforeach
         </select>
 
@@ -187,7 +187,7 @@
         <h3 class="admin-modal-title">Thao tác lớp học phần</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('actionModal')">Đóng</button>
       </div>
-      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="actionModalSubtitle">WEB302.01 · Lập trình Web</div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="actionModalSubtitle"></div>
 
       <button type="button" class="action-list-btn" onclick="triggerFromAction('detail')">
         <span>Xem chi tiết</span>
@@ -245,7 +245,7 @@
             <label class="admin-modal-label" for="createSecSemester">Học kỳ *</label>
             <select id="createSecSemester" name="semester_id" class="admin-modal-input" required>
               @foreach($semesters as $s)
-                <option value="{{ $s->id }}" @selected(old('_modal') === 'create' ? ((int) old('semester_id') === $s->id) : $s->is_active)>{{ $s->semester_code }} ({{ $s->semester_name }})</option>
+                <option value="{{ $s->id }}" @selected(old('_modal') === 'create' ? ((int) old('semester_id') === $s->id) : $s->is_active)>{{ $s->semester_code }} ({{ $s->shortName() }})</option>
               @endforeach
             </select>
           </div>
@@ -309,7 +309,7 @@
         <h3 class="admin-modal-title">Chi tiết lớp học phần</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('detailSectionModal')">Đóng</button>
       </div>
-      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="detailSecSubtitle">WEB302.03 · Lập trình Web</div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="detailSecSubtitle"></div>
 
       <div class="admin-modal-field">
         <label class="admin-modal-label">Môn học / Học kỳ</label>
@@ -342,7 +342,7 @@
         <h3 class="admin-modal-title">Chỉnh sửa lớp học phần</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('editSectionModal')">Đóng</button>
       </div>
-      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="editSecSubtitle">DBI202.01 · Cơ sở dữ liệu</div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="editSecSubtitle"></div>
 
       <form id="editSectionForm" method="POST">
         @csrf
@@ -415,7 +415,7 @@
         <h3 class="admin-modal-title">Phân công giảng viên và lịch</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('assignSectionModal')">Đóng</button>
       </div>
-      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="assignSecSubtitle">WEB302.02 · Chọn phương án không trùng lịch</div>
+      <div style="font-size: 12.5px; color: #5b6673; margin-bottom: 18px;" id="assignSecSubtitle"></div>
 
       <form id="assignSectionForm" method="POST">
         @csrf
@@ -475,7 +475,7 @@
         <h3 class="admin-modal-title">Xóa lớp học phần?</h3>
         <button type="button" class="btn-admin-outline" style="height:32px; padding:0 12px; font-size:12px;" onclick="closeSecModal('deleteSectionModal')">Đóng</button>
       </div>
-      <div style="font-size: 13px; font-weight: 600; color: #5b6673; margin-bottom: 14px;" id="deleteSecSubtitle">DBI202.01 · Cơ sở dữ liệu</div>
+      <div style="font-size: 13px; font-weight: 600; color: #5b6673; margin-bottom: 14px;" id="deleteSecSubtitle"></div>
       <p style="font-size: 13px; color: #5b6673; line-height: 1.55;">
         Lớp sẽ được gỡ khỏi danh sách mở. Hãy xác nhận trước khi tiếp tục.
       </p>
@@ -504,6 +504,12 @@
   function closeSecModal(id) {
     document.getElementById(id).classList.remove('open');
   }
+
+  @if(request()->boolean('create'))
+    openCreateSectionModal();
+  @elseif(request()->integer('edit') && ($selectedSection = collect($sections)->firstWhere('id',request()->integer('edit'))))
+    openSectionEdit(@json($selectedSection));
+  @endif
 
   function openCreateSectionModal() {
     openSecModal('createSectionModal');

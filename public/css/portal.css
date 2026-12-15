@@ -1,0 +1,161 @@
+.topbar .top-actions { display:flex; gap:16px; align-items:center; min-width:0; }
+.topbar .top-actions form { margin:0; }
+.topbar .term-select { max-width: min(100%, 310px); text-overflow:ellipsis; }
+.topbar .edu-notices, .edu-logout button, .topbar .icon-button {
+    display:inline-flex; align-items:center; justify-content:center; background:#fff; color:#536679;
+    border:1px solid #d5e0ea; border-radius:10px; text-decoration:none; height:38px; min-width:38px; cursor:pointer;
+}
+.topbar .edu-notices { position:relative; flex:none; }
+.edu-unread { position:absolute; right:5px; top:5px; width:8px; height:8px; background:#d44739; border:1px solid white; border-radius:50%; }
+.edu-logout button { padding:0 14px; color:#245b8f; border-radius:8px; font:600 12px/1.4 "Be Vietnam Pro",Arial,sans-serif; white-space:nowrap; }
+.topbar .edu-account { display:flex; align-items:center; gap:9px; text-decoration:none; color:#17324d; font-size:12px; font-weight:600; min-width:0; }
+.edu-account .edu-initial { display:grid; place-items:center; background:#d5e7f2; color:#245b8f; border-radius:50%; height:36px; width:36px; flex:none; }
+.edu-name { max-width:215px; overflow-wrap:anywhere; }
+.edu-name small { display:block; color:#536679; font-size:10px; font-weight:400; }
+.topbar .edu-notices:hover, .edu-logout button:hover, .topbar .icon-button:hover { background:#f2f7fb; border-color:#aec6db; }
+.topbar :focus-visible, .edu-pager :focus-visible, #edu-confirm button:focus-visible, .record-menu :focus-visible { outline:3px solid #7db2da; outline-offset:2px; }
+#edu-confirm { margin:auto; inset:0; position:fixed; padding:0; border:0; width:min(440px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); background:white; border-radius:16px; color:#17324d; box-shadow:0 24px 80px #0d294535; text-align:left; }
+#edu-confirm::backdrop { background:rgba(13,33,55,.46); }
+body:has(#edu-confirm[open]) { overflow:hidden; }
+#edu-confirm form { margin:0; padding:0; }
+.edu-prompt { display:grid; grid-template-columns:auto minmax(0,1fr) 26px; gap:13px; align-items:start; padding:24px 20px 22px 24px; }
+#edu-confirm h2 { font-size:17px; font-weight:700; margin:5px 0 9px; line-height:1.45; }
+#edu-confirm p { margin:0; font:400 13px/1.65 "Be Vietnam Pro",Arial,sans-serif; color:#536679; overflow-wrap:anywhere; }
+.edu-symbol { display:grid; place-items:center; width:40px; height:40px; background:#eaf3fb; border-radius:12px; color:#245b8f; }
+#edu-confirm[data-symbol="delete"] .edu-symbol { color:#b23830; background:#fff0ef; }
+.edu-symbol path { display:none; }
+#edu-confirm[data-symbol="delete"] .delete, #edu-confirm[data-symbol="logout"] .logout, #edu-confirm[data-symbol="check"] .check { display:block; }
+.edu-decisions { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:16px 24px; border-top:1px solid #e5ebf0; }
+#edu-confirm button { color:#245b8f; background:white; border:1px solid #d5e0ea; border-radius:8px; cursor:pointer; font:600 13px/1.4 "Be Vietnam Pro",Arial,sans-serif; padding:10px 16px; }
+#edu-confirm button.edu-close { padding:0; border:none; font-size:21px; font-weight:400; color:#677b8e; }
+#edu-confirm button[value="accept"] { background:#245b8f; border-color:transparent; color:white; }
+#edu-confirm[data-symbol="delete"] button[value="accept"] { background:#bc372e; }
+#edu-confirm button:hover { filter:brightness(.95); }
+.edu-pager:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; }
+.edu-pager > :is(a,button,span) {
+    box-sizing:border-box; min-width:34px; height:34px; padding:0 8px; display:inline-flex; align-items:center; justify-content:center;
+    border-radius:8px; border:1px solid #d6e1ea; background:#fff; color:#315576; text-decoration:none; font:600 12px/1 "Be Vietnam Pro",Arial,sans-serif;
+}
+.edu-pager :is(a,button):hover:not(:disabled) { background:#edf5fb; border-color:#a5c1d9; color:#174b78; text-decoration:none; cursor:pointer; }
+.edu-pager > [aria-current] { background:#245b8f; color:white; border-color:#245b8f; }
+.edu-pager > :is([rel],button,[aria-disabled]) { font:500 22px/1 Arial,sans-serif; padding-bottom:2px; }
+.edu-pager :is([aria-disabled],:disabled) { color:#96a6b4; background:#f6f8fa; border-color:#e5ebef; }
+.edu-pager > .edu-gap { border:none; min-width:15px; padding:0; }
+.table-foot:has(.edu-pager), .table-footer:has(.edu-pager) { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.notice-pages { padding:12px; }
+.breadcrumb a { text-decoration:none; color:#476781; }
+.breadcrumb a:hover { text-decoration:underline; }
+#edit-contact { padding:24px; width:min(460px,94vw); border:none; border-radius:14px; color:#17324d; }
+#edit-contact::backdrop { background:#102c4666; }
+#edit-contact h2 { font-size:18px; margin:0 0 20px; }
+#edit-contact label { display:grid; gap:6px; margin:14px 0; font-size:13px; }
+#edit-contact input { min-width:0; width:100%; border:1px solid #cad6e3; padding:10px; border-radius:8px; }
+#edit-contact .edu-decisions { padding:16px 0 0; gap:18px; }
+#edit-contact .edit-button { color:#fff; background:#245b8f; }
+#edit-contact .small-edit { font-size:13px; }
+#edit-contact [role="alert"] { color:#982927; }
+.contact-saved { background:#e5f6ed; color:#175e45; padding:14px; border-radius:10px; }
+body:has(.edu-logout) { min-width:0; }
+.topbar .top-actions .edu-notices { width:38px; }
+.layout > main { min-width:0; }
+.layout > main .table-wrap { max-width:100%; overflow-x:auto; }
+.layout > main tbody tr[hidden] { display:none; }
+.layout > main .page-heading, .layout > main .filter-actions { flex-wrap:wrap; }
+.layout > main :is(.card,.panel,.left-column,.right-column,.side-column,.main-column,.summary-card) { min-width:0; }
+.layout > main .table-footer { flex-wrap:wrap; gap:12px; }
+.layout > main .hp-pager { justify-content:flex-end; }
+.layout > main .list-toolbar select { border:1px solid #d5e0ea; background:white; border-radius:8px; font:inherit; color:#435261; padding:8px 10px; max-width:100%; min-width:0; }
+.enrollment-page table { min-width:0; }
+.enrollment-page :is(td,th) { padding:13px 9px; }
+.enrollment-page :is(td,th):first-child { padding-left:16px; }
+.enrollment-page :is(td,th):last-child { padding-right:16px; text-align:center; }
+.enrollment-page .btn-add { min-height:34px; min-width:85px; white-space:normal; line-height:1.45; }
+.enrollment-page .btn-add:disabled { background:#e5edf5; color:#426483; opacity:1; cursor:default; }
+.enrollment-page .course-name { min-width:110px; }
+.enrollment-page .filters { display:grid; grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr)) auto; }
+.enrollment-page .filters .search-wrap { min-width:0; }
+.enrollment-page .filters .outline-button { justify-content:center; }
+.enrollment-page .filters select { padding-inline:8px; }
+.enrollment-page .schedule { white-space:normal; min-width:108px; }
+.enrollment-page .schedule .subcell { font-size:11px; }
+.enrollment-page .table-foot { align-items:center; color:#586c80; padding:14px 18px; font-size:12px; }
+@media(max-width:1360px) {
+    .layout > .sidebar { width:214px; flex-basis:214px; padding-inline:12px; }
+    .layout > main { padding-inline:22px; }
+    .enrollment-page .right-column { width:260px; flex-basis:260px; }
+}
+@media(max-width:1200px) {
+    .enrollment-page .content-grid { display:grid; grid-template-columns:minmax(0,1fr); }
+    .enrollment-page .left-column, .enrollment-page .right-column { width:100%; }
+    .enrollment-page .right-column { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); }
+    .layout > main :is(.dashboard-grid,.content-columns) { display:grid; grid-template-columns:minmax(0,1fr); }
+    .layout > main :is(.dashboard-grid,.content-columns) > * { width:100%; max-width:100%; }
+    .layout > main :is(.kpi-row,.summary-row) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .layout > main .filters { flex-wrap:wrap; }
+}
+@media(max-width:940px) {
+    .layout > main :is(.profile-grid,.notice-layout,.dashboard-columns) { display:grid; grid-template-columns:minmax(0,1fr); }
+    .layout > main :is(.notice-layout,.dashboard-columns,.profile-grid) > * { min-width:0; width:100%; }
+    .layout > main :is(.profile-banner-left,.profile-banner-meta,.profile-card-header,.page-header,.heading-actions,.notice-header-actions,.tabs,.class-banner,.class-banner-meta,.grade-table-actions,.grade-table-toolbar,.bottom-action-bar,.action-buttons,.panel-heading,.schedule-item) { flex-wrap:wrap; gap:10px; }
+    .layout > main :is(.class-banner > div,.grade-table-actions,.search-box,.class-banner-select,.filter-select,.select-filter,.filter-actions,.search-input,.profile-card,.list-panel) { min-width:0; max-width:100%; }
+    .layout > main :is(.metric-row,.summary-row) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .layout > main :is(.profile-fields-2col,.profile-grid,.profile-card,.contact-text,.detail-panel) { min-width:0; overflow-wrap:anywhere; }
+    .layout:has(.sidebar) { display:block; }
+    .layout > .sidebar { width:100%; display:block; padding:9px 14px; border-bottom:1px solid #dce4ed; border-right:0; }
+    .layout > .sidebar :is(.sidebar-note,.side-label) { display:none; }
+    .layout > .sidebar .nav { display:flex; flex-direction:row; flex-wrap:nowrap; overflow:auto; white-space:nowrap; }
+    .layout > .sidebar .nav a { flex:none; padding-inline:10px; min-height:38px; }
+    .layout > .sidebar .nav a.active { order:-1; }
+    .layout > main { width:100%; padding:18px 16px; }
+}
+@media(max-width:740px) {
+    .enrollment-page :is(table,tbody,td) { display:block; }
+    .enrollment-page thead { display:none; }
+    .enrollment-page tr { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:7px 10px; padding:16px; border-bottom:1px solid #e2eaf1; }
+    .enrollment-page tr td:nth-child(n) { border:none; min-width:0; padding:0; }
+    .enrollment-page td:nth-child(2) { grid-area:2/1/3/3; }
+    .enrollment-page td:nth-child(3), .enrollment-page td:nth-child(4), .enrollment-page td[colspan] { grid-column:span 2; }
+    .enrollment-page td:nth-child(3)::before { content:"Giảng viên · "; color:#64778a; }
+    .enrollment-page td:nth-child(6) { grid-area:1/2; text-align:right; }
+    .enrollment-page td:nth-child(6)::after { content:" tín chỉ"; }
+    .enrollment-page .course-name { font-size:14px; }
+    .enrollment-page :is(.card-head,.selected-item,.period-banner) { flex-wrap:wrap; }
+    .enrollment-page .table-foot { justify-content:center; }
+    .enrollment-page .filters > * { min-width:0; }
+    .enrollment-page .filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .enrollment-page .filters :is(.search-wrap,.outline-button) { grid-column:1/-1; }
+    .layout > main :is(.welcome-banner,.profile-banner,.schedule-row,.filters,.filter-actions,.card-head) { flex-wrap:wrap; }
+    .layout > main :is(.info-grid,.summary-row,.kpi-row) { grid-template-columns:minmax(0,1fr); }
+    .layout > main .contact-value { overflow-wrap:anywhere; }
+}
+@media(max-width:1050px) {
+    .topbar .top-actions { gap:9px; }
+    .topbar .edu-name { display:none; }
+    .topbar .edu-account { flex:none; }
+    .topbar .top-actions .term-select { max-width:245px; }
+}
+@media(max-width:800px) {
+    .topbar:has(.edu-account) { flex-wrap:wrap; padding:12px 16px; gap:10px; height:auto; }
+    .topbar .top-actions { display:flex; flex-wrap:wrap; }
+    .topbar .top-actions .term-select { max-width:min(100%, 230px); }
+    .topbar .top-actions form { min-width:0; }
+}
+@media(max-width:520px) {
+    .layout > main :is(.metric-row,.profile-fields-2col) { display:grid; grid-template-columns:minmax(0,1fr); }
+    .layout > main .table-footer { padding-inline:12px; }
+    .layout > main .notice-tabs { flex-wrap:wrap; }
+    .layout > main :is(.class-banner-select,.grade-table-actions select,.search-box,.filter-select) { width:100%; }
+    .layout > main :is(.class-banner,.grade-table-toolbar,.bottom-action-bar,.action-buttons,.page-header) { align-items:stretch; }
+    .layout > main :is(.contact-heading,.notice-heading,.profile-banner,.notice-header,.list-heading,.profile-banner-left) { flex-wrap:wrap; }
+    .topbar .top-actions { width:100%; justify-content:flex-end; }
+    .topbar .top-actions > form:first-child, .topbar .top-actions > .term-select { margin-right:auto; }
+    .topbar .top-actions > form:first-child .term-select, .topbar .top-actions > .term-select { width:calc(100vw - 211px); min-width:78px; overflow:hidden; white-space:nowrap; padding-inline:6px; font-size:11px; }
+    .edu-logout button { padding-inline:10px; }
+    .topbar:has(.edu-account) { padding-inline:12px; }
+    .edu-prompt { grid-template-columns:minmax(0,1fr) 24px; padding:16px; gap:4px; }
+    #edu-confirm .edu-symbol { display:none; }
+    .edu-decisions { padding:14px 16px; }
+    .edu-pager { gap:4px; }
+    .edu-pager > :is(a,button,span) { min-width:30px; height:32px; padding:0 5px; }
+    .edu-pager > .edu-gap { min-width:10px; padding:0; }
+}

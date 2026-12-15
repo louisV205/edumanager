@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\RegistrationPeriod;
+
 $roles = ['Sinh viên', 'Giảng viên', 'Quản trị viên'];
 $accountStates = ['Đang hoạt động', 'Đã khóa'];
 $profileStates = [
@@ -7,26 +9,7 @@ $profileStates = [
     'giang-vien' => ['Đang công tác', 'Nghỉ phép', 'Ngừng công tác'],
 ];
 $courseStates = ['Đang sử dụng', 'Ngừng sử dụng'];
-$periodStates = \App\Models\RegistrationPeriod::STATUSES;
-
-$people = [
-    ['SV22A10001', 'Nguyễn An', 'Sinh viên', 'Lớp 22A · Công nghệ thông tin', '22a10001@student.example.edu', '0901 234 567', true],
-    ['SV22A10002', 'Lê Minh Tú', 'Sinh viên', 'Lớp 22A · Công nghệ thông tin', '22a10002@student.example.edu', '0902 345 678', true],
-    ['SV22A10003', 'Phạm Ngọc Thảo', 'Sinh viên', 'Lớp 22A · Công nghệ thông tin', '22a10003@student.example.edu', '', false],
-    ['SV22B10018', 'Đỗ Minh Hải', 'Sinh viên', 'Lớp 22B · Kỹ thuật xây dựng', '22b10018@student.example.edu', '0905 678 901', true],
-    ['SV23A10027', 'Vũ Thu Hương', 'Sinh viên', 'Lớp 23A · Công nghệ thông tin', '23a10027@student.example.edu', '0907 890 123', true],
-    ['GV00128', 'Nguyễn Minh Anh', 'Giảng viên', 'Khoa Công nghệ thông tin', 'minhanh@example.edu', '0901 234 568', true],
-    ['GV00131', 'Nguyễn Hoàng Long', 'Giảng viên', 'Khoa Công nghệ thông tin', 'hoanglong@example.edu', '0903 456 789', true],
-    ['GV00142', 'Trần Quốc Nam', 'Giảng viên', 'Khoa Xây dựng', 'quocnam@example.edu', '0904 567 890', false],
-    ['ADM0001', 'Trần Thu Hà', 'Quản trị viên', 'Phòng Đào tạo', 'thuha@example.edu', '', true],
-    ['ADM0002', 'Phạm Đức Lâm', 'Quản trị viên', 'Phòng Đào tạo', 'duclam@example.edu', '', true],
-];
-$accounts = [];
-foreach ($people as [$code, $name, $role, $unit, $email, $phone, $active]) {
-    $accounts[] = compact('code', 'name', 'role', 'unit', 'email') + [
-        'status' => $accountStates[$active ? 0 : 1],
-    ];
-}
+$periodStates = RegistrationPeriod::STATUSES;
 
 return [
     'nguoi-dung' => [
@@ -39,7 +22,7 @@ return [
             'role' => ['Vai trò', $roles], 'unit' => ['Đơn vị / Lớp', 'text', false],
             'status' => ['Trạng thái', $accountStates], 'password' => ['Mật khẩu ban đầu', 'password'],
         ],
-        'filters' => ['role' => $roles, 'status' => $accountStates], 'rows' => $accounts,
+        'filters' => ['role' => $roles, 'status' => $accountStates], 'rows' => [],
     ],
     'ho-so' => [
         'title' => 'Hồ sơ', 'create' => 'Tạo hồ sơ', 'single' => 'hồ sơ',

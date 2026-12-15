@@ -130,6 +130,7 @@
             @if ($screen === 'nguoi-dung')
                 <button type="button" class="secondary-button" data-toggle></button>
                 <button type="button" class="secondary-button" data-reset>Đặt lại mật khẩu</button>
+                  <button type="button" class="secondary-button" data-guide>Gửi hướng dẫn qua email</button>
             @endif
             <button type="button" class="secondary-button" data-remove>Xóa {{ $catalog['single'] }}</button>
         </div>
