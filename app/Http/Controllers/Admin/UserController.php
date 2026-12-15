@@ -8,13 +8,16 @@ use App\Models\AdminActivity;
 use App\Models\Notification;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\RbacService;
 use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -119,6 +122,42 @@ class UserController extends Controller
         ]);
     }
 
+    public function contact(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $request->validateWithBag('contact', [
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
+            'phone' => User::phoneRules(),
+            'address' => 'nullable|string|max:255',
+            'current_password' => ['required', 'current_password'],
+        ]);
+        DB::transaction(function () use ($user, $data) {
+            $user->fill(collect($data)->except('current_password')->all());
+            if ($user->isDirty('email')) {
+                DB::table('password_reset_tokens')->whereIn('email', [$user->getOriginal('email'), $user->email])->delete();
+                $user->email_verified_at = null;
+            }
+            $user->save();
+        });
+
+        return back()->with('success', 'Đã cập nhật thông tin liên hệ.');
+    }
+
+    public function guide(User $user): JsonResponse
+    {
+        abort_unless($user->is_active, 422, 'Tài khoản đang bị khóa.');
+        $link = route('password.request');
+        try {
+            Mail::raw("Để đặt lại mật khẩu EduManager, mở {$link} và nhập địa chỉ email đã đăng ký để nhận mã xác minh. Nếu bạn không yêu cầu, hãy bỏ qua thư này.",
+                fn ($message) => $message->to($user->email)->subject('Hướng dẫn đặt lại mật khẩu EduManager'));
+        } catch (\Throwable $error) {
+            report($error);
+            throw ValidationException::withMessages(['email' => 'Chưa gửi được hướng dẫn. Vui lòng kiểm tra cấu hình thư.']);
+        }
+
+        return response()->json(['message' => config('mail.default') === 'log' ? 'Hướng dẫn đã ghi vào nhật ký thử nghiệm.' : 'Đã chuyển hướng dẫn tới dịch vụ thư.']);
+    }
+
     public function password(Request $request, User $user): JsonResponse
     {
         $values = $request->validate([
@@ -168,6 +207,7 @@ class UserController extends Controller
         }
         $nameChanged = $user->isDirty('name');
         $user->save();
+        app(RbacService::class)->syncUserRole($user);
         if ($nameChanged && ! $user->isAdmin()) {
             $profile = $user->isStudent() ? $user->student() : $user->lecturer();
             $profile->update(['fullname' => $user->name]);

@@ -9,13 +9,15 @@ use App\Models\Enrollment;
 use App\Models\RegistrationPeriod;
 use App\Models\Semester;
 use App\Models\Student;
-use App\Services\CsvDownload;
 use App\Services\DangKyHocPhanService;
-use Carbon\CarbonImmutable;
+use App\Services\HocPhiService;
+use App\Services\LichHocService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use PDOException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -59,9 +61,22 @@ class HocPhanController extends Controller
         $departments = $courseOptions->pluck('department')->filter()->unique()->sort();
         $creditOptions = $courseOptions->pluck('credits')->filter()->unique()->sort();
 
+        $options = collect();
+        $wishes = collect();
+        if (LichHocService::available() && $semester && $semester->end_date->toDateString() >= now('Asia/Ho_Chi_Minh')->toDateString()) {
+            $options = DB::table('v_study_options as o')->join('courses as c', 'c.id', '=', 'o.course_id')
+                ->where('o.student_id', $student->id)->where('o.semester_id', $semester->id)
+                ->where('c.status', 'Đang sử dụng')->get(['o.*', 'c.course_name', 'c.course_code'])->keyBy('course_id');
+            $wishes = DB::table('study_requests as r')->leftJoin('course_sections as cs', 'cs.id', '=', 'r.section_id')
+                ->where('r.student_id', $student->id)->where('r.semester_id', $semester->id)
+                ->get(['r.*', 'cs.section_code', 'cs.status as class_status'])->keyBy('course_id');
+        }
+
+        $billed = HocPhiService::available() && DB::table('tuition_invoices')->where('student_id', $student->id)->where('semester_id', $semester?->id)->exists();
+
         return view('sinhvien.dang-ky', compact(
             'student', 'semesters', 'semester', 'period', 'sections', 'keyword', 'department', 'credits',
-            'departments', 'creditOptions', 'registered', 'registeredIds', 'gradedIds', 'creditTotal'
+            'departments', 'creditOptions', 'registered', 'registeredIds', 'gradedIds', 'creditTotal', 'options', 'wishes', 'billed'
         ));
     }
 
@@ -69,7 +84,11 @@ class HocPhanController extends Controller
     {
         $student = $request->user()->student;
         try {
-            $service->dangKy($student, $section->id);
+            if (LichHocService::available()) {
+                LichHocService::save(fn () => $service->dangKy($student, $section->id));
+            } else {
+                $service->dangKy($student, $section->id);
+            }
         } catch (PDOException $exception) {
             report($exception);
 
@@ -101,65 +120,37 @@ class HocPhanController extends Controller
         return $this->phanHoi($request, $section, 'Đã hủy đăng ký lớp '.$section->section_code.'.');
     }
 
-    public function schedule(Request $request): View|StreamedResponse
+    public function wish(Request $request): RedirectResponse
     {
         $student = $request->user()->student;
-        [$semesters, $semester] = $this->hocKy($request);
-        $registered = $this->lopDaDangKy($student, $semester);
-        $sectionId = $request->integer('section_id');
-        $classes = $sectionId ? $registered->where('id', $sectionId) : $registered;
-        $today = CarbonImmutable::now('Asia/Ho_Chi_Minh')->startOfDay();
-        $termStart = $semester?->start_date->toDateString();
-        $termEnd = $semester?->end_date->toDateString();
-        $defaultDay = $termStart && $termEnd && ($today->toDateString() < $termStart || $today->toDateString() > $termEnd)
-            ? CarbonImmutable::parse($termStart, $today->timezone)
-            : $today;
-        $dayInput = $request->string('week')->toString();
-        $weekStart = (CarbonImmutable::canBeCreatedFromFormat($dayInput, 'Y-m-d')
-            ? CarbonImmutable::createFromFormat('!Y-m-d', $dayInput, $today->timezone) : $defaultDay)->startOfWeek();
-        $weekEnd = $weekStart->addDays(6);
-
-        $days = [];
-        foreach (['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'] as $index => $label) {
-            $days[$index + 2] = ['label' => $label, 'date' => $weekStart->addDays($index)];
-        }
-
-        $slots = [];
-        $events = [];
-        foreach ($classes as $section) {
-            foreach ($section->schedules as $slot) {
-                $date = $days[$slot->day_of_week]['date'] ?? null;
-                if (! $date || ! $termStart || ! $termEnd || $date->toDateString() < $termStart || $date->toDateString() > $termEnd) {
-                    continue;
-                }
-                $start = $date->setTimeFromTimeString($slot->start_time);
-                $row = $start->format('H:i').'–'.$date->setTimeFromTimeString($slot->end_time)->format('H:i');
-                $event = ['section' => $section, 'slot' => $slot, 'start' => $start];
-                $slots[$row][$slot->day_of_week][] = $event;
-                $events[] = $event;
+        abort_unless($student->canEnroll(), 403);
+        $data = $request->validate(['semester_id' => 'required|integer', 'course_id' => 'required|integer']);
+        LichHocService::save(fn () => DB::transaction(function () use ($student, $data) {
+            $semester = Semester::whereDate('end_date', '>=', now('Asia/Ho_Chi_Minh')->toDateString())
+                ->lockForUpdate()->findOrFail($data['semester_id']);
+            $option = DB::table('v_study_options')->where($data)->where('student_id', $student->id)
+                ->whereIn('course_id', Course::where('status', 'Đang sử dụng')->select('id'))->first();
+            if (! $option || $student->sections()->where('semester_id', $semester->id)->where('course_id', $data['course_id'])
+                ->where('course_sections.status', '<>', 'Đã hủy')->wherePivot('status', Enrollment::REGISTERED)->exists()) {
+                throw ValidationException::withMessages(['course_id' => 'Bạn không đủ điều kiện hoặc đã đăng ký môn này trong kỳ.']);
             }
-        }
-        ksort($slots);
-        $orderedEvents = collect($events)->sortBy('start');
-        if ($request->query('export') === 'csv') {
-            return CsvDownload::make('thoi-khoa-bieu-'.$weekStart->toDateString().'.csv', [
-                'Ngày', 'Bắt đầu', 'Kết thúc', 'Mã lớp', 'Môn học', 'Phòng', 'Giảng viên',
-            ], $orderedEvents->map(fn (array $event) => [
-                $event['start']->toDateString(), $event['start']->format('H:i'),
-                $event['start']->setTimeFromTimeString($event['slot']->end_time)->format('H:i'),
-                $event['section']->section_code, $event['section']->course?->course_name,
-                $event['slot']->room, $event['section']->lecturer?->fullname,
-            ]));
-        }
-        $nextClass = $orderedEvents->first(fn (array $event) => $event['start']->isFuture());
-        $activeDays = collect($events)->pluck('slot.day_of_week')->map(fn ($day) => (int) $day)->unique()->all();
-        $freeDays = array_diff_key($days, array_flip($activeDays));
-        $creditTotal = $classes->sum(fn (CourseSection $section) => $section->course?->credits ?? 0);
+            DB::table('study_requests')->insert($data + ['student_id' => $student->id,
+                'study_type' => $option->study_type, 'previous_grade_id' => $option->grade_id]);
+        }));
 
-        return view('sinhvien.thoi-khoa-bieu', compact(
-            'student', 'semesters', 'semester', 'registered', 'classes', 'sectionId', 'today', 'weekStart', 'weekEnd', 'days',
-            'slots', 'events', 'nextClass', 'freeDays', 'creditTotal'
-        ));
+        return back()->with('success', 'Đã gửi nguyện vọng đến Phòng Đào tạo.');
+    }
+
+    public function schedule(Request $request, LichHocService $service): View|StreamedResponse
+    {
+        $student = $request->user()->student;
+        $page = $service->calendar($request);
+        if ($request->query('export') === 'csv') {
+            return $service->export($page);
+        }
+        $sectionId = $page['selected']?->id;
+
+        return view('sinhvien.thoi-khoa-bieu', $page + compact('student', 'sectionId'));
     }
 
     private function hocKy(Request $request): array

@@ -3,6 +3,49 @@
 @section('title', 'EduManager — Lớp học phần của tôi')
 
 @section('content')
+  @isset($group)
+    <a class="btn-subtle" href="{{ route('giangvien.lophocphan',['semester_id'=>$group->semester_id]) }}">‹ Lớp học phần của tôi</a>
+    <section class="page-heading">
+      <div>
+        <h1>{{ $group->section_code }} · {{ $group->course->course_name }}</h1>
+        <p>{{ $group->semester->displayName() }} · {{ $members->count() }} / {{ $group->capacity }} sinh viên · {{ $group->grade_status }}</p>
+        @foreach ($group->schedules as $slot)
+          <p>{{ $slot->day_of_week == 8 ? 'Chủ nhật' : 'Thứ '.$slot->day_of_week }} · {{ substr($slot->start_time,0,5) }} – {{ substr($slot->end_time,0,5) }} · {{ $slot->room }}</p>
+        @endforeach
+      </div>
+    </section>
+    <div class="roster-actions" role="group" aria-label="Thao tác lớp học phần">
+      <a class="btn-save-grade" href="{{ route('giangvien.nhapdiem',['section'=>$group->section_code,'semester_id'=>$group->semester_id]) }}">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>
+        Nhập điểm lớp
+      </a>
+      <a class="btn-draft" href="{{ route('giangvien.thoikhoabieu',['section'=>$group->section_code,'semester_id'=>$group->semester_id]) }}">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>
+        Lịch giảng dạy
+      </a>
+      <a class="btn-draft" href="{{ route('giangvien.nhapdiem',['section'=>$group->section_code,'semester_id'=>$group->semester_id,'drafts'=>0]) }}">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4-1v5l3 2"/></svg>
+        Lịch sử lưu
+      </a>
+      <a class="btn-draft" href="{{ route('giangvien.roster',['section'=>$group,'export'=>'csv']) }}">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        Tải danh sách CSV
+      </a>
+    </div>
+    <section style="overflow:auto;background:white;border-radius:14px;padding:18px">
+      <h2>Danh sách sinh viên</h2>
+      <table style="width:100%;text-align:left">
+        <thead><tr><th>STT</th><th>Mã sinh viên</th><th>Họ tên</th><th>Lớp</th></tr></thead>
+        <tbody>
+          @forelse($members as $member)
+            <tr><td>{{ $loop->iteration }}</td><td>{{ $member->student_code }}</td><td>{{ $member->fullname }}</td><td>{{ $member->classname }}</td></tr>
+          @empty
+            <tr><td colspan="4">Chưa có sinh viên đăng ký.</td></tr>
+          @endforelse
+        </tbody>
+      </table>
+    </section>
+  @else
   <!-- Breadcrumb với liên kết quay lại Dashboard -->
   <div class="breadcrumb">
     <a href="{{ route('giangvien.dashboard') }}" style="color: inherit; text-decoration: none;">Giảng viên</a>
@@ -80,7 +123,7 @@
         @forelse($danhSachLop as $lop)
           <tr>
             <td>
-              <div class="class-code">{{ $lop['class_code'] }}</div>
+              <a class="class-code" href="{{ route('giangvien.roster',$lop['id']) }}">{{ $lop['class_code'] }}</a>
               <div class="class-name">{{ $lop['course_name'] }}</div>
               <div class="class-teacher">{{ $lop['course_meta'] }}</div>
             </td>
@@ -90,7 +133,7 @@
             </td>
             <td>
               <a href="{{ route('giangvien.thoikhoabieu', ['section' => $lop['class_code']]) }}"
-                 title="Xem lớp {{ $lop['class_code'] }} trên Thời khóa biểu tuần" 
+                 title="Xem lớp {{ $lop['class_code'] }} trên Thời khóa biểu tuần"
                  style="text-decoration: none; color: inherit; display: block;">
                 <div class="schedule-day" style="color: #245b8f; font-weight: 500;">{{ $lop['schedule_day'] }} ↗</div>
                 <div class="schedule-room">{{ $lop['room'] }}</div>
@@ -107,7 +150,7 @@
             </td>
             <td>
               <a href="{{ route('giangvien.nhapdiem', ['section' => $lop['class_code']]) }}"
-                 style="text-decoration: none; color: inherit; display: block;" 
+                 style="text-decoration: none; color: inherit; display: block;"
                  title="Bấm để mở sổ nhập điểm lớp {{ $lop['class_code'] }}">
                 <div class="grade-top">
                   <span class="grade-status {{ $lop['status_class'] }}">{{ $lop['grade_status'] }}</span>
@@ -147,11 +190,7 @@
     <div class="table-footer">
       <span>Hiển thị {{ $sections->firstItem() ?? 0 }}–{{ $sections->lastItem() ?? 0 }} trong {{ $sections->total() }} lớp</span>
       @if($sections->hasPages())
-        <nav class="pagination" aria-label="Phân trang lớp học phần">
-          @if($sections->previousPageUrl())<a href="{{ $sections->previousPageUrl() }}">Trang trước</a>@endif
-          <span>{{ $sections->currentPage() }} / {{ $sections->lastPage() }}</span>
-          @if($sections->nextPageUrl())<a href="{{ $sections->nextPageUrl() }}">Trang sau</a>@endif
-        </nav>
+        @include('portal.pager',['paginator'=>$sections])
       @endif
     </div>
   </section>
@@ -211,6 +250,7 @@
       </div>
     </div>
   </div>
+  @endisset
 @endsection
 
 @push('scripts')

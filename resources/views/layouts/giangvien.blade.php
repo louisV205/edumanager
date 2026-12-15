@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
   @stack('styles')
-</head>
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}"></head>
 <body>
   <div class="app">
     <!-- Topbar (Header 72px) -->
@@ -30,7 +30,7 @@
             @if(isset($semesters) && count($semesters) > 0)
               @foreach($semesters as $sem)
                 <option value="{{ $sem->id }}" {{ isset($activeSemester) && $activeSemester->id === $sem->id ? 'selected' : '' }}>
-                  {{ preg_match('/\d{4}/', (string) $sem->semester_name) ? $sem->semester_name : ($sem->semester_name . ' · ' . $sem->academic_year) }}
+                  {{ $sem->displayName() }}
                 </option>
               @endforeach
             @else
@@ -38,14 +38,17 @@
             @endif
           </select>
         </form>
+        <a href="{{ url('/giang-vien/thong-bao') }}" class="icon-button notification-button" aria-label="Thông báo" title="Thông báo">
+          ◉@if(($unreadNoticeCount ?? 0) > 0)<span class="notification-dot"></span>@endif
+        </a>
         <a href="{{ url('/giang-vien/ho-so') }}" class="profile" style="text-decoration: none; color: inherit; cursor: pointer;">
-          <div class="avatar">{{ $userInitials ?? 'MA' }}</div>
+          <div class="avatar">{{ $userInitials ?? '' }}</div>
           <div class="profile-info">
-            <div class="profile-name">{{ $userName ?? 'Nguyễn Minh Anh' }}</div>
-            <span class="profile-id">Giảng viên · {{ $userCode ?? 'GV00128' }}</span>
+            <div class="profile-name">{{ $userName ?? auth()->user()->name }}</div>
+            <span class="profile-id">Giảng viên · {{ $userCode ?? auth()->user()->username }}</span>
           </div>
         </a>
-        <form action="{{ route('logout') }}" method="POST" style="margin: 0;">
+        <form method="post" style="margin: 0;" action="{{ route('logout') }}" data-heading="Đăng xuất khỏi tài khoản?" data-confirm="Bạn sẽ quay về trang đăng nhập của EduManager." data-symbol="logout" data-cancel="Ở lại">
           @csrf
           <button type="submit" aria-label="Đăng xuất" style="height: 36px; padding: 0 14px; border: 1px solid #d9e1e8; border-radius: 9px; background: #fff; color: #17324d; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;">
             Đăng xuất
@@ -101,5 +104,6 @@
   </div>
 
   @stack('scripts')
+@include('portal.confirm')
 </body>
 </html>

@@ -36,7 +36,7 @@
       <div class="class-banner-meta">
         <span>{{ $totalStudents }} sinh viên</span>
         <span>•</span>
-        <span>{{ $currentClass['room'] ?? 'Phòng A203' }}</span>
+        <span>{{ $currentClass['room'] ?? 'Chưa có phòng' }}</span>
         <span>•</span>
         <span>{{ $semesterBadge }}</span>
       </div>
@@ -73,6 +73,24 @@
   </section>
 
   <!-- Form nhập & lưu điểm -->
+  <details style="margin:16px 0;background:white;border:1px solid #d9e1e8;padding:16px;border-radius:12px" @if(request()->hasAny(['history','drafts'])) open @endif>
+    <summary style="cursor:pointer;color:#245b8f;font-weight:600">Lịch sử lưu · {{ $selectedCode }}</summary>
+    <p style="margin:16px 0"><a href="{{ route('giangvien.nhapdiem',['section'=>$selectedCode,'drafts'=>0]) }}">Tất cả phiên bản</a> · <a href="{{ route('giangvien.nhapdiem',['section'=>$selectedCode,'drafts'=>1]) }}">Bản nháp</a></p>
+    @forelse($versions as $version)
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #edf1f6;padding:10px 0">
+        <span>{{ ['draft'=>'Bản nháp','finish'=>'Hoàn tất','publish'=>'Công bố'][$version->action] }} #{{ $version->id }} · {{ \Carbon\Carbon::parse($version->created_at)->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i:s') }}</span>
+        @if(!$currentClass['is_locked'] && $version->action==='draft')
+          <form method="post" action="{{ route('giangvien.restore',$version->id) }}" data-confirm="Thay điểm hiện tại của cả lớp bằng bản nháp #{{ $version->id }}? Các lần lưu trước vẫn được giữ lại." data-submit="Khôi phục">
+            @csrf
+            <button class="btn-draft">Khôi phục</button>
+          </form>
+        @endif
+      </div>
+    @empty
+      <p>Chưa có phiên bản lưu.</p>
+    @endforelse
+    @include('portal.pager',['paginator'=>$versions])
+  </details>
   <form method="POST" action="{{ route('giangvien.nhapdiem.store') }}" id="gradeForm">
     @csrf
     <input type="hidden" name="section_code" value="{{ $selectedCode }}" />
@@ -187,11 +205,7 @@
         <div class="table-footer">
           <span>Hiển thị {{ $students->firstItem() ?? 0 }} – {{ $students->lastItem() ?? 0 }} trong {{ $students->total() }} sinh viên</span>
           @if($students->hasPages())
-            <div class="pagination">
-              @if($students->previousPageUrl())<a href="{{ $students->previousPageUrl() }}">Trang trước</a>@endif
-              <span>{{ $students->currentPage() }} / {{ $students->lastPage() }}</span>
-              @if($students->nextPageUrl())<a href="{{ $students->nextPageUrl() }}">Trang sau</a>@endif
-            </div>
+            @include('portal.pager',['paginator'=>$students])
           @endif
         </div>
       </section>
@@ -221,7 +235,7 @@
         @if(!$currentClass['is_locked'] && $totalStudents > 0)
           <div class="action-buttons" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <button type="submit" name="action" value="draft" class="btn-draft">Lưu nháp</button>
-            <button type="submit" name="action" value="finish" class="btn-save-grade">Hoàn tất bảng điểm</button>
+            <button type="submit" name="action" value="finish" data-confirm="Hoàn tất bảng điểm lớp {{ $selectedCode }} để kiểm tra trước khi công bố?" class="btn-save-grade">Hoàn tất bảng điểm</button>
             @if($currentClass['status'] === 'Đã hoàn tất')
               <span style="width: 1px; height: 24px; background: #d9e1e8; margin: 0 4px;"></span>
               <button type="submit" form="publishGrades" class="btn-save-grade" style="background: #0f766e; border-color: #0f766e;" title="Công bố điểm cho sinh viên và khóa chỉnh sửa">
@@ -233,7 +247,7 @@
       </div>
     </div>
   </form>
-  <form id="publishGrades" action="{{ route('giangvien.nhapdiem.store') }}" method="POST">
+  <form id="publishGrades" data-confirm="Công bố và khóa điểm lớp {{ $selectedCode }}? Bạn sẽ không thể sửa tiếp." data-submit="Công bố" action="{{ route('giangvien.nhapdiem.store') }}" method="POST">
     @csrf
     <input type="hidden" name="section_code" value="{{ $selectedCode }}">
     <input type="hidden" name="action" value="publish">
@@ -293,13 +307,13 @@
         event.returnValue = true;
       }
     });
-    gradeForm.addEventListener('submit', () => { changed = false; });
+    document.addEventListener('submit', event => {
+      if (event.target === gradeForm) queueMicrotask(() => { if (!event.defaultPrevented) changed = false; });
+    });
     document.getElementById('publishGrades').addEventListener('submit', event => {
       if (changed) {
         event.preventDefault();
-        alert('Hãy lưu các thay đổi trước khi công bố.');
-      } else if (!confirm('Công bố và khóa điểm lớp ' + gradeForm.elements.section_code.value + '? Bạn sẽ không thể sửa tiếp.')) {
-        event.preventDefault();
+        document.getElementById('gradeState').textContent = 'Hãy lưu các thay đổi trước khi công bố.';
       }
     });
     function confirmLeaveIfDirty(message) {
@@ -322,7 +336,7 @@
       });
     }
 
-    document.querySelectorAll('.pagination a').forEach(link => {
+    document.querySelectorAll('.edu-pager a').forEach(link => {
       link.addEventListener('click', event => {
         if (!confirmLeaveIfDirty('Bạn đang có điểm thay đổi chưa lưu ở trang này. Hãy bấm Lưu nháp trước khi chuyển trang, hoặc bấm OK để bỏ qua thay đổi.')) {
           event.preventDefault();

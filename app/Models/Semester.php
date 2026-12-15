@@ -36,4 +36,18 @@ class Semester extends Model
     {
         return $this->hasMany(RegistrationPeriod::class);
     }
+
+    public function shortName(): string
+    {
+        $name = trim($this->semester_name);
+
+        return preg_replace('/\s*[·\/]?\s*(?:Năm học\s*)?\d{4}\s*[-–—]\s*\d{4}$/iu', '', $name) ?: $name;
+    }
+
+    public function displayName(): string
+    {
+        $year = str_replace(['-', '—'], '–', trim($this->academic_year));
+
+        return $this->shortName().' · '.$year;
+    }
 }

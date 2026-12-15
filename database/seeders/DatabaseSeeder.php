@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\GradebookService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -417,74 +418,25 @@ class DatabaseSeeder extends Seeder
             ['student_id' => $sv1Id, 'section_id' => $secEngId, 'registration_period_id' => $regPeriodId, 'status' => 'Đã đăng ký', 'registered_at' => now(), 'created_at' => now(), 'updated_at' => now()],
         ]);
 
-        // 11. GRADES (Khớp 100% màn Kết quả học tập trong Figma)
-        // Lập trình Web: CC 9.0, GK 8.5, CK 8.8 -> Tổng kết 8.7 -> 4.0 -> A -> Đạt
-        DB::table('grades')->insert([
-            'student_id' => $sv1Id,
-            'section_id' => $secWebId,
-            'attendance_score' => 9.0,
-            'midterm_score' => 8.5,
-            'final_exam_score' => 8.8,
-            'final_score' => 8.7,
-            'gpa_score' => 4.0,
-            'letter_grade' => 'A',
-            'status' => 'Đạt',
-            'is_locked' => false,
-            'entered_by_lecturer_id' => $gv1Id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        // Cơ sở dữ liệu: CC 8.5, GK 8.0, CK 8.2 -> Tổng kết 8.2 -> 3.5 -> B+ -> Đạt
-        DB::table('grades')->insert([
-            'student_id' => $sv1Id,
-            'section_id' => $secDbId,
-            'attendance_score' => 8.5,
-            'midterm_score' => 8.0,
-            'final_exam_score' => 8.2,
-            'final_score' => 8.2,
-            'gpa_score' => 3.5,
-            'letter_grade' => 'B+',
-            'status' => 'Đạt',
-            'is_locked' => false,
-            'entered_by_lecturer_id' => $gv2Id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        // Thiết kế giao diện: CC 9.5, GK 9.0, CK Chưa công bố
-        DB::table('grades')->insert([
-            'student_id' => $sv1Id,
-            'section_id' => $secUxdId,
-            'attendance_score' => 9.5,
-            'midterm_score' => 9.0,
-            'final_exam_score' => null,
-            'final_score' => null,
-            'gpa_score' => null,
-            'letter_grade' => null,
-            'status' => 'Chưa công bố',
-            'is_locked' => false,
-            'entered_by_lecturer_id' => $gv1Id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        // Tiếng Anh chuyên ngành: CC 8.0, GK 7.5, CK 8.0 -> Tổng kết 7.8 -> 3.0 -> B -> Đạt
-        DB::table('grades')->insert([
-            'student_id' => $sv1Id,
-            'section_id' => $secEngId,
-            'attendance_score' => 8.0,
-            'midterm_score' => 7.5,
-            'final_exam_score' => 8.0,
-            'final_score' => 7.8,
-            'gpa_score' => 3.0,
-            'letter_grade' => 'B',
-            'status' => 'Đạt',
-            'is_locked' => true,
-            'entered_by_lecturer_id' => $gv2Id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        // 11. GRADES
+        $gradebook = app(GradebookService::class);
+        foreach ([
+            [$secWebId, $gv1Id, 9.0, 8.5, 8.8, false],
+            [$secDbId, $gv2Id, 8.5, 8.0, 8.2, false],
+            [$secUxdId, $gv1Id, 9.5, 9.0, null, false],
+            [$secEngId, $gv2Id, 8.0, 7.5, 8.0, true],
+        ] as [$sectionId, $lecturerId, $attendance, $midterm, $exam, $locked]) {
+            DB::table('grades')->insert($gradebook->scores([
+                'attendance' => $attendance, 'midterm' => $midterm, 'final_exam' => $exam,
+            ]) + [
+                'student_id' => $sv1Id,
+                'section_id' => $sectionId,
+                'is_locked' => $locked,
+                'entered_by_lecturer_id' => $lecturerId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
 
         // 12. NOTIFICATIONS (Khớp Figma)
         $notif1Id = DB::table('notifications')->insertGetId([
@@ -526,5 +478,7 @@ class DatabaseSeeder extends Seeder
             ['notification_id' => $notif2Id, 'user_id' => $sv1UserId, 'is_read' => false, 'read_at' => null, 'created_at' => now(), 'updated_at' => now()],
             ['notification_id' => $notif3Id, 'user_id' => $sv1UserId, 'is_read' => true,  'read_at' => now(), 'created_at' => now(), 'updated_at' => now()],
         ]);
+
+        $this->call(RbacSeeder::class);
     }
 }

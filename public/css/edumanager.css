@@ -267,6 +267,13 @@ th:last-child, td:last-child { padding-right: 18px; }
 .btn-draft:hover { background: #f4f7fa; }
 .btn-save-grade { height: 38px; padding: 0 20px; border: none; border-radius: 8px; background: #245b8f; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
 .btn-save-grade:hover { background: #17324d; }
+.roster-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
+.roster-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
+.roster-actions a:focus-visible { outline: 3px solid #417caf; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .roster-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+  .roster-actions a { padding: 0 8px; min-height: 44px; }
+}
 
 .alert-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; margin-bottom: 14px; border-radius: 9px; font-size: 12px; font-weight: 500; }
 .alert-toast.success { background: #eefbf3; border: 1px solid #c3edd3; color: #147a3e; }

@@ -23,18 +23,20 @@ class ThongBaoController extends Controller
         $userCode = $student->student_code;
         $userInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         $semester = Semester::where('is_active', true)->first();
-        $semesterBadge = $semester ? $semester->semester_name.' · '.$semester->academic_year : 'Chưa có học kỳ';
+        $semesterBadge = $semester?->displayName() ?? 'Chưa có học kỳ';
 
         $route = 'sinhvien.thongbao';
         $tab = $request->string('tab')->toString();
-        $currentTab = in_array($tab, ['unread', 'read'], true) ? $tab : 'all';
+        $currentTab = in_array($tab, ['unread', 'read', 'archived'], true) ? $tab : 'all';
         $keyword = $request->string('keyword')->trim()->limit(100, '')->toString();
 
         $inbox = $this->hopThu($user);
         $unreadCount = (clone $inbox)->wherePivot('is_read', false)->count();
         $totalCount = (clone $inbox)->count();
 
-        if ($currentTab !== 'all') {
+        if ($currentTab === 'archived') {
+            $inbox = $user->notifications()->published()->wherePivotNotNull('archived_at');
+        } elseif ($currentTab !== 'all') {
             $inbox->wherePivot('is_read', $currentTab === 'read');
         }
         if ($keyword !== '') {
@@ -48,8 +50,8 @@ class ThongBaoController extends Controller
             $id = $request->integer('id');
             $selectedNotice = $notices->firstWhere('id', $id);
             if (! $selectedNotice) {
-                $notice = $this->hopThu($user)->with($relations)->whereKey($id)->firstOrFail();
-                $selectedNotice = $currentTab === 'all' && $keyword === '' ? $notice : $notices->first();
+                $notice = $user->notifications()->published()->with($relations)->whereKey($id)->firstOrFail();
+                $selectedNotice = $currentTab === 'all' && $keyword === '' && $this->hopThu($user)->whereKey($id)->exists() ? $notice : $notices->first();
             }
         }
 
@@ -100,12 +102,12 @@ class ThongBaoController extends Controller
 
     private function hopThu(User $user): BelongsToMany
     {
-        return $user->notifications()->published();
+        return $user->notifications()->published()->wherePivotNull('archived_at');
     }
 
     private function danhDauDaDoc(User $user, ?int $id = null): void
     {
-        $query = DB::table('notification_recipients')->where('user_id', $user->id)->where('is_read', false)
+        $query = DB::table('notification_recipients')->where('user_id', $user->id)->whereNull('archived_at')->where('is_read', false)
             ->whereIn('notification_id', Notification::published()->select('id'));
         if ($id !== null) {
             $query->where('notification_id', $id);

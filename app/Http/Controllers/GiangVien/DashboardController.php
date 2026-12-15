@@ -7,7 +7,7 @@ use App\Http\Controllers\GiangVien\Concerns\InteractsWithLecturerContext;
 use App\Models\CourseSection;
 use App\Models\Enrollment;
 use App\Models\Grade;
-use App\Models\SectionSchedule;
+use App\Services\LichHocService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -44,53 +44,26 @@ class DashboardController extends Controller
 
         $tongSinhVien = $enrollmentCounts->sum();
 
-        $schedules = SectionSchedule::with(['section.course', 'section.semester'])
-            ->whereIn('section_id', $sectionIds)
-            ->orderBy('day_of_week')
-            ->orderBy('start_period')
-            ->get();
-
-        $soBuoiDayTuan = 0;
-
         $lopCanCapNhatDiem = $mySections
             ->whereIn('grade_status', ['Chưa nhập', 'Đang nhập'])
             ->count();
 
         $now = Carbon::now('Asia/Ho_Chi_Minh');
         $weekStart = $now->copy()->startOfWeek(Carbon::MONDAY);
-        $lichDaySapToi = [];
-        foreach ($schedules as $sch) {
-            $start = Carbon::parse($activeSemester->start_date->toDateString(), $now->timezone);
-            $day = $weekStart->copy()->addDays($sch->day_of_week - 2);
-            if ($day->betweenIncluded($start, $activeSemester->end_date->toDateString())) {
-                $soBuoiDayTuan++;
-            }
-            $sessionDate = $now->copy()->max($start)->startOfWeek(Carbon::MONDAY)
-                ->addDays($sch->day_of_week - 2)->setTimeFromTimeString($sch->start_time);
-            if ($sessionDate < $now || $sessionDate < $start) {
-                $sessionDate->addWeek();
-            }
-            if ($sessionDate->toDateString() > $activeSemester->end_date->toDateString()) {
-                continue;
-            }
-            $sec = $sch->section;
-            $enrolledCount = (int) ($enrollmentCounts[$sch->section_id] ?? 0);
+        $sessions = app(LichHocService::class)->upcoming($request, $activeSemester);
+        $soBuoiDayTuan = $sessions->whereBetween('starts_at', [$weekStart->toDateTimeString(), $weekStart->copy()->endOfWeek()->toDateTimeString()])->count();
+        $lichDaySapToi = $sessions->where('starts_at', '>=', $now->toDateTimeString())->take(4)->map(function ($slot) use ($now, $weekStart, $enrollmentCounts, $header) {
+            $date = Carbon::parse($slot->starts_at, $now->timezone);
 
-            $lichDaySapToi[] = [
-                'day' => $sessionDate->format('d'),
-                'month' => 'Tháng '.$sessionDate->month,
-                'date' => $sessionDate,
-                'week' => (int) $weekStart->diffInWeeks($sessionDate->copy()->startOfWeek(Carbon::MONDAY)),
-                'course_name' => $sec->course->course_name ?? 'Học phần',
-                'section_code' => $sec->section_code.' · '.($sec->semester->semester_name ?? $header['semesterBadge']),
-                'room' => $sch->room,
-                'students_count' => $enrolledCount.' sinh viên',
-                'time' => $sch->start_time.'–'.$sch->end_time,
-                'raw_code' => $sec->section_code,
+            return [
+                'day' => $date->format('d'), 'month' => 'Tháng '.$date->month, 'date' => $date,
+                'week' => (int) $weekStart->diffInWeeks($date->copy()->startOfWeek(Carbon::MONDAY)),
+                'course_name' => ($slot->kind === 'exam' ? 'Thi · ' : '').$slot->course_name,
+                'section_code' => $slot->section_code.' · '.$header['semesterBadge'], 'raw_code' => $slot->section_code,
+                'room' => $slot->room, 'students_count' => ($enrollmentCounts[$slot->section_id] ?? 0).' sinh viên',
+                'time' => substr($slot->starts_at, 11, 5).'–'.substr($slot->ends_at, 11, 5),
             ];
-        }
-
-        $lichDaySapToi = collect($lichDaySapToi)->sortBy('date')->take(4);
+        });
 
         // Tiến độ nhập điểm từng lớp cần xử lý
         $enteredCounts = Grade::completedCounts($sectionIds);

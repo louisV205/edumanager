@@ -35,11 +35,7 @@ trait InteractsWithLecturerContext
             $activeSemester = $semesters->firstWhere('is_active', true) ?? $semesters->first();
         }
 
-        $semesterBadge = $activeSemester
-            ? (preg_match('/\d{4}/', (string) $activeSemester->semester_name)
-                ? $activeSemester->semester_name
-                : $activeSemester->semester_name.' · '.$activeSemester->academic_year)
-            : 'Chưa có học kỳ';
+        $semesterBadge = $activeSemester?->displayName() ?? 'Chưa có học kỳ';
 
         return [$semesters, $activeSemester, $semesterBadge];
     }
@@ -74,11 +70,12 @@ trait InteractsWithLecturerContext
     /**
      * Query builder cho các thông báo dành cho giảng viên
      */
-    protected function lecturerNotificationsQuery(Lecturer $lecturer)
+    protected function lecturerNotificationsQuery(Lecturer $lecturer, bool $includeArchived = false)
     {
         $sectionIds = CourseSection::where('lecturer_id', $lecturer->id)->pluck('id');
 
         return Notification::published()
+            ->unless($includeArchived, fn ($q) => $q->whereNotIn('notifications.id', DB::table('notification_recipients')->where('user_id', $lecturer->user_id)->whereNotNull('archived_at')->select('notification_id')))
             ->where(function ($q) use ($lecturer, $sectionIds) {
                 $q->whereIn('scope', ['Giảng viên', 'Tất cả', 'Toàn trường', 'Sinh viên & giảng viên'])
                     ->orWhere('scope', $lecturer->department);

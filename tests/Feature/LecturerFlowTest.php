@@ -244,6 +244,29 @@ class LecturerFlowTest extends TestCase
         $this->assertDatabaseCount('grades', 0);
     }
 
+    public function test_finishing_incomplete_grades_keeps_a_draft_and_warns_the_lecturer(): void
+    {
+        $this->actingAs($this->lecturerUser);
+
+        $response = $this->post('/giang-vien/nhap-diem', [
+            'section_code' => 'WEB302.01',
+            'action' => 'finish',
+            'grades' => [$this->student->id => ['attendance' => 8]],
+        ]);
+
+        $response->assertSessionHasErrors([
+            'grades' => 'Đã lưu tạm điểm vừa nhập, nhưng chưa đủ điểm của cả lớp để hoàn tất. Hãy nhập đủ điểm tất cả sinh viên hoặc dùng Lưu nháp.',
+        ]);
+        $this->assertSame('Đang nhập', $this->mySection->fresh()->grade_status);
+        $this->assertDatabaseHas('grades', [
+            'section_id' => $this->mySection->id, 'student_id' => $this->student->id,
+            'attendance_score' => 8, 'final_exam_score' => null, 'is_locked' => false,
+        ]);
+        $this->assertDatabaseHas('grade_versions', [
+            'section_id' => $this->mySection->id, 'lecturer_id' => $this->mySection->lecturer_id, 'action' => 'draft',
+        ]);
+    }
+
     public function test_lecturer_navigation_keeps_section_and_respects_semester_dates(): void
     {
         $this->otherSection->update(['lecturer_id' => $this->mySection->lecturer_id]);

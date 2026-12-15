@@ -1,6 +1,6 @@
 document.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-open], [data-close]');
-    if (!trigger) return;
+    if (!trigger || trigger.closest('.edu-cal')) return;
 
     if (trigger.hasAttribute('data-close')) {
         trigger.closest('dialog').close();
@@ -16,7 +16,7 @@ if (preview) {
     const find = (selector) => document.querySelector(selector);
     const filters = [...document.querySelectorAll('[data-filter]')];
     const roleTabs = [...document.querySelectorAll('[data-role]')];
-    let rows = catalog.rows;
+    let rows = [];
     let serverPage;
     let pendingList;
     let searchTimer;
@@ -55,8 +55,7 @@ if (preview) {
         return element;
     }
 
-    const normalize = (text) => text.toLocaleLowerCase('vi')
-        .normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+
     const initials = (name) => name.trim().split(/\s+/).slice(-2)
         .map((part) => part.charAt(0)).join('').toLocaleUpperCase('vi');
     const active = ['Đang hoạt động', 'Đang học', 'Đang công tác', 'Đang sử dụng', 'Đang mở'];
@@ -158,11 +157,7 @@ if (preview) {
     }
 
     async function refreshPage(focusPage = false) {
-        if (!catalogApi) {
-            render();
-            if (focusPage) find('[data-pages] [aria-current="page"]')?.focus();
-            return;
-        }
+
         pendingList?.abort();
         pendingList = new AbortController();
         const { signal } = pendingList;
@@ -223,16 +218,13 @@ if (preview) {
     }
 
     function render() {
-        const keyword = normalize(find('[data-search]').value.trim());
-        const matching = rows.filter((row) => filters.every((control) => !control.value || row[control.dataset.filter] === control.value)
-            && ['code', 'name', 'email', 'unit', 'phone'].some((key) => normalize(row[key] || '').includes(keyword)));
-        const pageCount = catalogApi ? serverPage.last_page : Math.max(1, Math.ceil(matching.length / pageSize));
+        const pageCount = serverPage.last_page;
         page = Math.min(page, pageCount);
         const start = (page - 1) * pageSize;
-        const currentRows = catalogApi ? rows : matching.slice(start, start + pageSize);
-        const total = catalogApi ? serverPage.total : matching.length;
+        const currentRows = rows;
+        const total = serverPage.total;
 
-        find('[data-total]').textContent = 'Tổng: ' + (catalogApi ? serverPage.system_total : rows.length) + ' ' + catalog.single;
+        find('[data-total]').textContent = 'Tổng: ' + serverPage.system_total + ' ' + catalog.single;
         find('[data-range]').textContent = total
             ? 'Hiển thị ' + (start + 1) + '–' + (start + currentRows.length) + ' trong ' + total + ' ' + catalog.single
             : 'Không có kết quả phù hợp';
@@ -290,8 +282,11 @@ if (preview) {
         const pages = find('[data-pages]');
         pages.replaceChildren();
         if (pageCount <= 1) return;
-        for (const [number, label] of [[page - 1, '‹'], ...Array.from({length: pageCount}, (_, i) => [i + 1, String(i + 1)]), [page + 1, '›']]) {
+        const first = Math.max(1, Math.min(page - 2, pageCount - 4));
+        const numbers = [...new Set([1, ...Array.from({ length: Math.min(5, pageCount) }, (_, i) => first + i), pageCount])];
+        for (const [number, label] of [[page - 1, '‹'], ...numbers.map(number => [number, String(number)]), [page + 1, '›']]) {
             const numeric = label === String(number);
+            if (numeric && number > 1 && !numbers.includes(number - 1)) pages.append(node('span', '…'));
             const button = node('button', label, 'page-button');
             button.type = 'button';
             button.disabled = number < 1 || number > pageCount;
@@ -464,10 +459,7 @@ if (preview) {
         return refreshPage();
     };
     find('[data-search]').addEventListener('input', () => {
-        if (!catalogApi) {
-            refilter();
-            return;
-        }
+
         pendingList?.abort();
         clearTimeout(searchTimer);
         searchTimer = setTimeout(refilter, 250);
@@ -485,83 +477,53 @@ if (preview) {
 
     editor.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (catalogApi) {
-            const form = new FormData(editor);
-            const button = find('[data-save]');
-            const errorLabel = find('[data-form-error]');
-            button.disabled = true;
-            errorLabel.hidden = true;
-            try {
-                let payload = Object.fromEntries(form);
-                if (usersApi) {
-                    payload = {
-                        username: form.get('code'), name: form.get('name'), email: form.get('email'),
-                        role: roles[form.get('role')], is_active: form.get('status') === 'Đang hoạt động',
-                        unit: form.get('unit'), password: form.get('password') || null,
-                    };
-                } else if (coursesApi) {
-                    payload = {
-                        course_code: form.get('code'), course_name: form.get('name'), credits: form.get('credits'),
-                        department: form.get('department'), prerequisites: form.get('prerequisites'),
-                        course_type: form.get('unit'), status: form.get('status'),
-                    };
-                } else if (periodsApi) {
-                    payload = {
-                        period_name: form.get('name'), semester_id: form.get('term'),
-                        start_date: form.get('start'), end_date: form.get('end'), status: form.get('status'),
-                        min_credits: form.get('minCredits'), max_credits: form.get('maxCredits'),
-                    };
-                }
-                const path = isEditing ? recordPath(selected) : (profilesApi ? '/' + editor.dataset.kind : '');
-                const response = await requestCatalog(isEditing ? 'PATCH' : 'POST', path, payload);
-                if (roleFilter) roleFilter.value = profilesApi ? response.data.role : form.get('role');
-                find('[data-filter="status"]').value = '';
-                find('[data-search]').value = '';
-                editor.reset();
-                feedback(response.message);
-                await refilter();
-                find('#record-dialog').close();
-            } catch (error) {
-                errorLabel.textContent = error.message;
-                errorLabel.hidden = false;
-            } finally {
-                button.disabled = false;
+        const form = new FormData(editor);
+        const button = find('[data-save]');
+        const errorLabel = find('[data-form-error]');
+        button.disabled = true;
+        errorLabel.hidden = true;
+        try {
+            let payload = Object.fromEntries(form);
+            if (usersApi) {
+                payload = {
+                    username: form.get('code'), name: form.get('name'), email: form.get('email'),
+                    role: roles[form.get('role')], is_active: form.get('status') === 'Đang hoạt động',
+                    unit: form.get('unit'), password: form.get('password') || null,
+                };
+            } else if (coursesApi) {
+                payload = {
+                    course_code: form.get('code'), course_name: form.get('name'), credits: form.get('credits'),
+                    department: form.get('department'), prerequisites: form.get('prerequisites'),
+                    course_type: form.get('unit'), status: form.get('status'),
+                };
+            } else if (periodsApi) {
+                payload = {
+                    period_name: form.get('name'), semester_id: form.get('term'),
+                    start_date: form.get('start'), end_date: form.get('end'), status: form.get('status'),
+                    min_credits: form.get('minCredits'), max_credits: form.get('maxCredits'),
+                };
             }
-            return;
-        }
-        const changes = Object.fromEntries([...new FormData(editor)].filter(([key]) => key !== 'password')
-            .map(([key, value]) => [key, value.trim()]));
-        let error;
-        if (rows.some((row) => row !== selected && normalize(row.code) === normalize(changes.code))) {
-            error = 'Mã đã tồn tại. Vui lòng nhập giá trị khác.';
-        } else if (changes.start && changes.end <= changes.start) {
-            error = 'Thời gian đóng phải sau thời gian mở.';
-
-        }
-        if (error) {
-            const errorLabel = find('[data-form-error]');
-            errorLabel.textContent = error;
+            const path = isEditing ? recordPath(selected) : (profilesApi ? '/' + editor.dataset.kind : '');
+            const response = await requestCatalog(isEditing ? 'PATCH' : 'POST', path, payload);
+            if (roleFilter) roleFilter.value = profilesApi ? response.data.role : form.get('role');
+            find('[data-filter="status"]').value = '';
+            find('[data-search]').value = '';
+            editor.reset();
+            feedback(response.message);
+            await refilter();
+            find('#record-dialog').close();
+        } catch (error) {
+            errorLabel.textContent = error.message;
             errorLabel.hidden = false;
-            return;
+        } finally {
+            button.disabled = false;
         }
-
-        if (selected) Object.assign(selected, changes);
-        else rows.unshift(changes);
-        editor.reset();
-        find('#record-dialog').close();
-        feedback(isEditing ? 'Đã cập nhật bản ghi mẫu.' : 'Đã thêm bản ghi mẫu.');
-        refilter();
     });
 
     find('[data-edit]').addEventListener('click', () => showEditor(selected, selected.role));
     find('[data-remove]').addEventListener('click', () => ask('Xóa ' + catalog.single + '?', selected.name, async () => {
-        if (catalogApi) {
-            const response = await requestCatalog('DELETE', recordPath(selected));
-            feedback(response.message);
-            return;
-        }
-        rows.splice(rows.indexOf(selected), 1);
-        feedback('Đã xóa bản ghi mẫu.');
+        const response = await requestCatalog('DELETE', recordPath(selected));
+        feedback(response.message);
     }));
     find('[data-toggle]')?.addEventListener('click', () => {
         const opening = selected.status === 'Đã khóa';
@@ -570,6 +532,10 @@ if (preview) {
             feedback(response.message);
         });
     });
+    find('[data-guide]')?.addEventListener('click', () => ask('Gửi hướng dẫn đặt lại mật khẩu?', selected.email, async () => {
+        const response = await requestCatalog('POST', '/' + selected.id + '/huong-dan', {});
+        feedback(response.message);
+    }));
     find('[data-reset]')?.addEventListener('click', () => ask('Đặt lại mật khẩu', selected.name, async () => {
         const response = await requestCatalog('PATCH', '/' + selected.id + '/mat-khau', {
             password: confirmation.elements.namedItem('new_password').value,

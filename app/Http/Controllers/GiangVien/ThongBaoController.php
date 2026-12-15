@@ -21,7 +21,9 @@ class ThongBaoController extends Controller
         $lecturer = $this->resolveLecturer();
         $header = $this->buildHeaderContext($lecturer, $request);
 
-        $dbNotices = $this->lecturerNotificationsQuery($lecturer)
+        $archived = $request->query('tab') === 'archived';
+        $dbNotices = $this->lecturerNotificationsQuery($lecturer, $archived)
+            ->when($archived, fn ($q) => $q->whereIn('notifications.id', DB::table('notification_recipients')->where('user_id', $lecturer->user_id)->whereNotNull('archived_at')->select('notification_id')))
             ->with('author')
             ->orderByDesc('published_at')
             ->orderByDesc('id')
@@ -69,7 +71,7 @@ class ThongBaoController extends Controller
 
         // Lọc theo Tab
         $tab = $request->query('tab');
-        $currentTab = in_array($tab, ['unread', 'read'], true) ? $tab : 'all';
+        $currentTab = in_array($tab, ['unread', 'read', 'archived'], true) ? $tab : 'all';
         $filteredNotices = $allNotices;
 
         if ($currentTab === 'unread') {
@@ -99,8 +101,8 @@ class ThongBaoController extends Controller
         $selectedNotice = $filtered->firstWhere('id', $request->integer('id')) ?? $filtered->first();
         $selectedId = $selectedNotice['id'] ?? null;
 
-        $totalCount = count($allNotices);
-        $unreadCount = count(array_filter($allNotices, fn ($n) => $n['is_unread']));
+        $totalCount = $archived ? $this->lecturerNotificationsQuery($lecturer)->count() : count($allNotices);
+        $unreadCount = $header['unreadNoticeCount'] ?? count(array_filter($allNotices, fn ($n) => $n['is_unread']));
 
         return view('giangvien.thong-bao', array_merge($header, compact(
             'currentTab',

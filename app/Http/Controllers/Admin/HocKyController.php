@@ -44,13 +44,13 @@ class HocKyController extends Controller
             return [
                 'id' => $s->id,
                 'semester_code' => $s->semester_code,
-                'semester_name' => $s->semester_name,
+                'semester_name' => $s->shortName(),
                 'academic_year' => $s->academic_year,
                 'start_date' => Carbon::parse($s->start_date)->format('Y-m-d'),
                 'end_date' => Carbon::parse($s->end_date)->format('Y-m-d'),
                 'start_date_fmt' => Carbon::parse($s->start_date)->format('d/m/Y'),
                 'end_date_fmt' => Carbon::parse($s->end_date)->format('d/m/Y'),
-                'full_label' => $s->semester_name.' · Năm học '.$s->academic_year,
+                'full_label' => $s->shortName().' · Năm học '.$s->academic_year,
                 'status' => $s->status,
                 'sections_count' => $s->sections_count,
             ];

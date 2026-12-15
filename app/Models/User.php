@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\RbacService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +84,33 @@ class User extends Authenticatable
         return $this->belongsTo(Role::class, 'role_id');
     }
 
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'user_roles');
+    }
+
+    public function hasRole(string $roleName): bool
+    {
+        if ($this->role === $roleName) {
+            return true;
+        }
+
+        return $this->roles()->where('name', $roleName)->exists();
+    }
+
+    public function hasPermission(string $permissionCode): bool
+    {
+        return app(RbacService::class)->userHasPermission($this, $permissionCode);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function permissionCodes(): array
+    {
+        return app(RbacService::class)->permissionsForUser($this);
+    }
+
     public function student()
     {
         return $this->hasOne(Student::class);
@@ -94,7 +123,7 @@ class User extends Authenticatable
 
     public function hasUnreadNotifications(): bool
     {
-        return $this->notifications()->published()->wherePivot('is_read', false)->exists();
+        return $this->notifications()->published()->wherePivotNull('archived_at')->wherePivot('is_read', false)->exists();
     }
 
     public function notifications()

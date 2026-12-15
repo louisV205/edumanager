@@ -9,18 +9,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="{{ asset('css/edumanager.css') }}" />
   @stack('styles')
-</head>
+<link rel="stylesheet" href="{{ asset('css/portal.css') }}"></head>
 <body>
   <div class="app">
     <!-- Topbar (Header 72px) -->
     <header class="topbar">
-      <a href="{{ route('admin.hocky') }}" class="brand">
+      <a href="{{ route('admin.preview.dashboard') }}" class="brand">
         <span class="brand-mark">E</span>
         <span>EduManager</span>
       </a>
 
       <div class="top-actions">
-        <a href="{{ route('admin.thongbao') }}" class="icon-button" aria-label="Thông báo">♧</a>
+        <a href="{{ route('admin.thongbao') }}" class="icon-button" aria-label="Thông báo">◉</a>
         <a href="{{ route('admin.hoso') }}" class="profile" style="color:inherit;text-decoration:none">
           <div class="avatar">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</div>
           <div class="profile-info">
@@ -28,9 +28,10 @@
             <span class="profile-id">Quản trị viên</span>
           </div>
         </a>
-        <a href="{{ route('logout') }}" class="icon-button" aria-label="Đăng xuất" title="Đăng xuất" style="text-decoration: none; color: #dc2626; font-size: 15px;">
-          ⎋
-        </a>
+        <form method="post" action="{{ route('logout') }}" data-heading="Đăng xuất khỏi tài khoản?" data-confirm="Bạn sẽ quay về trang đăng nhập của EduManager." data-symbol="logout" data-cancel="Ở lại">
+          @csrf
+          <button class="btn-subtle" type="submit">Đăng xuất</button>
+        </form>
       </div>
     </header>
 
@@ -64,6 +65,9 @@
             <a class="{{ request()->is('admin/thong-bao*') ? 'active' : '' }}" href="{{ route('admin.thongbao') }}">
               <span class="nav-icon">◉</span>Thông báo
             </a>
+            <a href="{{ route('admin.lichhoc') }}"><span class="nav-icon">▥</span>Quản lý lịch học</a>
+            <a href="{{ route('admin.nguyenvong') }}"><span class="nav-icon">◇</span>Lớp nguyện vọng</a>
+            <a href="{{ route('admin.hocphi') }}"><span class="nav-icon">₫</span>Quản lý học phí</a>
           </nav>
         </div>
 
@@ -83,5 +87,6 @@
   </div>
 
   @stack('scripts')
+@include('portal.confirm')
 </body>
 </html>
