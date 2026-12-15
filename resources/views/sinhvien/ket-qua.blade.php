@@ -84,14 +84,19 @@
   .result-pending { background: #fff5e8; color: #a56a23; }
   .table-footer { padding: 12px 17px; border-top: 1px solid #edf1f4; color: #7b8794; font-size: 10px; }
   .summary-section { margin-top: 18px; overflow: hidden; border: 1px solid #d9e1e8; border-radius: 12px; background: #fff; }
-  .summary-heading { padding: 15px 18px 12px; border-bottom: 1px solid #edf1f4; }
-  .summary-title { color: #17324d; font-size: 14px; font-weight: 600; }
-  .summary-caption { margin-top: 3px; color: #7b8794; font-size: 10px; }
-  .summary-table th { height: 38px; background: #f8fafc; text-transform: uppercase; }
-  .summary-table td { height: 38px; padding: 8px 18px; font-size: 11px; }
-  .summary-table td:first-child { width: 68%; color: #526170; }
-  .summary-table td:last-child { color: #17324d; font-weight: 600; }
-  .summary-table tr.section-start td { border-top: 1px solid #e6edf2; }
+  .summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .summary-heading { padding: 15px 18px; background: #f8fafc; border-bottom: 1px solid #e6edf2; }
+  .summary-title { margin: 0; color: #17324d; font-size: 14px; font-weight: 600; }
+  .summary-caption { margin-top: 4px; color: #617386; font-size: 11px; line-height: 1.5; }
+  .summary-table { table-layout: auto; }
+  .summary-table :is(th, td) { height: 40px; padding: 9px 18px; border-bottom: 1px solid #edf1f4; font-size: 12px; }
+  .summary-table th { color: #526170; font-weight: 400; }
+  .summary-table td { color: #17324d; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .summary-table tr:last-child :is(th, td) { border-bottom: 0; }
+  .summary-table tr:last-child td { color: #087571; }
+  @media (max-width: 980px) {
+    .summary-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  }
   .notice { margin-top: 16px; padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; border: 1px solid #d8e9e8; border-radius: 10px; background: #f5fbfa; color: #526170; font-size: 10px; }
   .notice-icon { width: 18px; height: 18px; flex: 0 0 18px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #168c8c; color: #fff; font-weight: 700; }
   .notice strong { color: #17324d; }
@@ -108,8 +113,8 @@
       <div class="top-actions">
         <form method="GET" action="{{ route('sinhvien.ketqua') }}">
           <select class="term-select" name="semester_id" aria-label="Học kỳ" onchange="this.form.submit()">
-            @forelse ($semesters as $term)
-              <option value="{{ $term->id }}" @selected($semester?->is($term))>{{ $term->displayName() }}</option>
+            @forelse ($semesters as $option)
+              <option value="{{ $option->id }}" @selected($semester?->is($option))>{{ $option->displayName() }}</option>
             @empty
               <option>Chưa có học kỳ</option>
             @endforelse
@@ -149,7 +154,7 @@
         </section>
         <section class="overview">
           <div class="overview-card"><span class="overview-icon">▤</span><div><div class="overview-value">{{ $registered->count() }}</div><div class="overview-label">Học phần trong học kỳ</div></div></div>
-          <div class="overview-card"><span class="overview-icon teal">◫</span><div><div class="overview-value">{{ $creditTotal }}</div><div class="overview-label">Tín chỉ đã đăng ký</div></div></div>
+          <div class="overview-card"><span class="overview-icon teal">◫</span><div><div class="overview-value">{{ $term['registered'] }}</div><div class="overview-label">Tín chỉ đăng ký học kỳ này</div></div></div>
           <div class="overview-card"><span class="overview-icon gold">◷</span><div><div class="overview-value">{{ $grades->count() }} / {{ $registered->count() }}</div><div class="overview-label">Học phần đã công bố điểm</div></div></div>
         </section>
         <section class="filter-bar">
@@ -211,17 +216,40 @@
           </table>
           <div class="table-footer">Hiển thị {{ $sections->count() }} trên {{ $registered->count() }} học phần</div>
         </section>
-        <section class="summary-section">
-          <div class="summary-heading"><div class="summary-title">Tổng kết học kỳ</div><div class="summary-caption">Thống kê tín chỉ và kết quả đã công bố.</div></div>
-          <table class="summary-table">
-            <thead><tr><th scope="col">CHỈ SỐ</th><th scope="col">KẾT QUẢ</th></tr></thead>
-            <tbody>
-              <tr><td>Tín chỉ đã đăng ký</td><td>{{ $creditTotal }}</td></tr>
-              <tr><td>Tín chỉ đã công bố điểm</td><td>{{ $publishedCredits }}</td></tr>
-              <tr><td>Tín chỉ đạt theo điểm đã công bố</td><td>{{ $passedCredits }}</td></tr>
-            </tbody>
-          </table>
-        </section>
+        <div class="summary-grid">
+          <section class="summary-section" aria-labelledby="term-summary">
+            <div class="summary-heading">
+              <h2 class="summary-title" id="term-summary">Tổng kết học kỳ</h2>
+              <div class="summary-caption">{{ $term['published'] ? 'Điểm trung bình tính theo tín chỉ của các môn đã có điểm.' : 'Chưa có điểm công bố để tính trung bình và xếp loại.' }}</div>
+            </div>
+            <table class="summary-table" aria-labelledby="term-summary">
+              <tbody>
+                <tr><th scope="row">Điểm trung bình học kỳ (hệ 10)</th><td>{{ $formatScore($term['average10']) }}</td></tr>
+                <tr><th scope="row">Điểm trung bình học kỳ (hệ 4)</th><td>{{ $formatScore($term['average4']) }}</td></tr>
+                <tr><th scope="row">Tín chỉ đã đăng ký trong kỳ</th><td>{{ $term['registered'] }}</td></tr>
+                <tr><th scope="row">Tín chỉ đã công bố điểm</th><td>{{ $term['published'] }}</td></tr>
+                <tr><th scope="row">Tổng số tín chỉ đạt trong kỳ</th><td>{{ $passedCredits }}</td></tr>
+                <tr><th scope="row">Xếp loại học lực học kỳ</th><td>{{ $term['classification'] ?? '—' }}</td></tr>
+              </tbody>
+            </table>
+          </section>
+          <section class="summary-section" aria-labelledby="cumulative-summary">
+            <div class="summary-heading">
+              <h2 class="summary-title" id="cumulative-summary">Kết quả tích lũy</h2>
+              <div class="summary-caption">Tính đến kỳ đã chọn. Mỗi môn chỉ tích lũy một lần.</div>
+            </div>
+            <table class="summary-table" aria-labelledby="cumulative-summary">
+              <tbody>
+                <tr><th scope="row">Điểm trung bình tích lũy (hệ 10)</th><td>{{ $formatScore($cumulative['average10']) }}</td></tr>
+                <tr><th scope="row">Điểm trung bình tích lũy (hệ 4)</th><td>{{ $formatScore($cumulative['average4']) }}</td></tr>
+                <tr><th scope="row">Tổng số tín chỉ đã đăng ký</th><td>{{ $cumulative['registered'] }}</td></tr>
+                <tr><th scope="row">Tổng số tín chỉ tích lũy</th><td>{{ $cumulative['passed'] }}</td></tr>
+                <tr><th scope="row">Tổng số tín chỉ nợ</th><td>{{ $cumulative['debt'] }}</td></tr>
+                <tr><th scope="row">Xếp loại học lực tích lũy</th><td>{{ $cumulative['classification'] ?? '—' }}</td></tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
       </main>
     </div>
   </div>

@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\CourseSection;
+use App\Models\Enrollment;
 use App\Models\Notification;
+use App\Models\Semester;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -101,6 +103,174 @@ class StudentPortalTest extends TestCase
 
         $grade->update(['final_exam_score' => null]);
         $this->actingAs($student)->get($url)->assertOk()->assertDontSee('8,80');
+    }
+
+    public function test_unpublished_courses_are_registered_but_have_no_average_rank_or_debt(): void
+    {
+        $response = $this->actingAs($this->student())->get(route('sinhvien.ketqua'))->assertOk();
+        $this->assertSame([
+            'registered' => 11, 'published' => 0, 'passed' => 0, 'debt' => 0,
+            'average10' => null, 'average4' => null, 'classification' => null,
+        ], $response->viewData('term'));
+        $this->assertSame($response->viewData('term'), $response->viewData('cumulative'));
+        $response->assertSee('Chưa có điểm công bố')->assertSee('Xếp loại học lực tích lũy')->assertDontSee('Kém');
+    }
+
+    public function test_results_weight_published_grades_by_credits_and_ignore_search_and_cancellations(): void
+    {
+        $user = $this->student();
+        $student = $user->student;
+        $web = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $english = CourseSection::where('section_code', 'ENG301.03')->firstOrFail();
+        $db = CourseSection::where('section_code', 'DBI202.02')->firstOrFail();
+        $student->enrollments()->where('section_id', $db->id)->update(['status' => Enrollment::CANCELED]);
+        CourseSection::query()->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        foreach ([[$web, 7, 3, 'B'], [$english, 5.5, 2, 'C']] as [$section, $score, $gpa, $letter]) {
+            $student->grades()->where('section_id', $section->id)->update([
+                'attendance_score' => $score, 'midterm_score' => $score, 'final_exam_score' => $score,
+                'final_score' => $score, 'gpa_score' => $gpa, 'letter_grade' => $letter,
+            ]);
+        }
+
+        $response = $this->actingAs($user)->get(route('sinhvien.ketqua', ['q' => 'WEB302']))->assertOk()
+            ->assertDontSee('ENG301.03')
+            ->assertSeeTextInOrder([
+                'Điểm trung bình học kỳ (hệ 10)', '6,40', 'Điểm trung bình học kỳ (hệ 4)', '2,60',
+                'Tín chỉ đã đăng ký trong kỳ', '8', 'Tín chỉ đã công bố điểm', '5',
+                'Tổng số tín chỉ đạt trong kỳ', '5', 'Xếp loại học lực học kỳ', 'Khá',
+                'Kết quả tích lũy', '6,40', '2,60', 'Tổng số tín chỉ đã đăng ký', '8',
+                'Tổng số tín chỉ tích lũy', '5', 'Tổng số tín chỉ nợ', '0', 'Xếp loại học lực tích lũy', 'Khá',
+            ]);
+        $this->assertSame([
+            'registered' => 8, 'published' => 5, 'passed' => 5, 'debt' => 0,
+            'average10' => 6.4, 'average4' => 2.6, 'classification' => 'Khá',
+        ], $response->viewData('term'));
+        $this->assertSame($response->viewData('term'), $response->viewData('cumulative'));
+        $this->get(route('sinhvien.dashboard'))->assertOk()->assertSee('2,60')->assertSee('5 / 130 tín chỉ');
+    }
+
+    public function test_classification_uses_the_credit_weighted_four_point_average(): void
+    {
+        $user = $this->student();
+        $web = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $english = CourseSection::where('section_code', 'ENG301.03')->firstOrFail();
+        $web->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        $english->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        $this->actingAs($user);
+        foreach ([
+            [8.5, 4, 'A', 7, 3, 'B', '3,60', 'Xuất sắc'],
+            [7, 3, 'B', 8, 3.5, 'B+', '3,20', 'Giỏi'],
+            [8, 3.5, 'B+', 6.5, 2.5, 'C+', '3,10', 'Khá'],
+            [6.5, 2.5, 'C+', 6.5, 2.5, 'C+', '2,50', 'Khá'],
+            [5.5, 2, 'C', 7, 3, 'B', '2,40', 'Trung bình'],
+            [5.5, 2, 'C', 5.5, 2, 'C', '2,00', 'Trung bình'],
+            [4, 1, 'D', 4, 1, 'D', '1,00', 'Yếu'],
+            [4, 1, 'D', 3, 0, 'F', '0,60', 'Kém'],
+        ] as [$a, $gpaA, $letterA, $b, $gpaB, $letterB, $average, $rank]) {
+            foreach ([[$web, $a, $gpaA, $letterA], [$english, $b, $gpaB, $letterB]] as [$section, $score, $gpa, $letter]) {
+                $user->student->grades()->where('section_id', $section->id)->update([
+                    'attendance_score' => $score, 'midterm_score' => $score, 'final_exam_score' => $score,
+                    'final_score' => $score, 'gpa_score' => $gpa, 'letter_grade' => $letter,
+                ]);
+            }
+            $this->get(route('sinhvien.ketqua'))->assertOk()->assertSeeTextInOrder([
+                'Điểm trung bình học kỳ (hệ 4)', $average, 'Xếp loại học lực học kỳ', $rank,
+                'Điểm trung bình tích lũy (hệ 4)', $average, 'Xếp loại học lực tích lũy', $rank,
+            ]);
+        }
+    }
+
+    public function test_retakes_clear_debt_without_counting_credits_twice_or_changing_past_terms(): void
+    {
+        $user = $this->student();
+        $student = $user->student;
+        $web = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $web->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        $student->grades()->where('section_id', $web->id)->update([
+            'attendance_score' => 10, 'midterm_score' => 10, 'final_exam_score' => 3,
+            'final_score' => 5.8, 'gpa_score' => 0, 'letter_grade' => 'F',
+        ]);
+
+        $next = Semester::where('is_active', false)->firstOrFail();
+        $retake = $web->replicate();
+        $retake->fill(['semester_id' => $next->id, 'section_code' => 'WEB302.03'])->save();
+        $student->enrollments()->create(['section_id' => $retake->id, 'status' => Enrollment::REGISTERED]);
+
+        $this->actingAs($user);
+        $url = route('sinhvien.ketqua', ['semester_id' => $next->id]);
+        $pending = $this->get($url)->assertOk();
+        $this->assertSame(3, $pending->viewData('cumulative')['debt']);
+        $this->assertNull($pending->viewData('term')['average4']);
+
+        $student->grades()->create([
+            'section_id' => $retake->id, 'attendance_score' => 8, 'midterm_score' => 8, 'final_exam_score' => 8,
+            'final_score' => 8, 'gpa_score' => 3.5, 'letter_grade' => 'B+',
+        ]);
+        $past = $this->get(route('sinhvien.ketqua', ['semester_id' => $web->semester_id]))->assertOk();
+        $this->assertSame([
+            'registered' => 11, 'published' => 3, 'passed' => 0, 'debt' => 3,
+            'average10' => 5.8, 'average4' => 0.0, 'classification' => 'Kém',
+        ], $past->viewData('cumulative'));
+
+        $current = $this->get($url)->assertOk();
+        $this->assertSame([
+            'registered' => 14, 'published' => 3, 'passed' => 3, 'debt' => 0,
+            'average10' => 8.0, 'average4' => 3.5, 'classification' => 'Giỏi',
+        ], $current->viewData('cumulative'));
+
+        $student->grades()->where('section_id', $web->id)->update([
+            'attendance_score' => 9, 'midterm_score' => 9, 'final_exam_score' => 9,
+            'final_score' => 9, 'gpa_score' => 4, 'letter_grade' => 'A',
+        ]);
+        $improvement = $this->get($url)->assertOk()->assertSeeTextInOrder([
+            'Xếp loại học lực học kỳ', 'Giỏi', 'Xếp loại học lực tích lũy', 'Xuất sắc',
+        ]);
+        $this->assertSame('Giỏi', $improvement->viewData('term')['classification']);
+        $this->assertSame('Xuất sắc', $improvement->viewData('cumulative')['classification']);
+        $this->assertSame(3, $improvement->viewData('cumulative')['passed']);
+    }
+
+    public function test_same_start_date_semesters_use_id_order_and_exam_failures_zero_gpa(): void
+    {
+        $user = $this->student();
+        $student = $user->student;
+        $web = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $firstTerm = Semester::findOrFail($web->semester_id);
+        $web->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        $student->grades()->where('section_id', $web->id)->update([
+            'attendance_score' => 10, 'midterm_score' => 10, 'final_exam_score' => 3,
+            'final_score' => 5.8, 'gpa_score' => 2.0, 'letter_grade' => 'C',
+        ]);
+
+        $sameDateLater = Semester::create([
+            'semester_code' => 'HK-PHU-2026',
+            'semester_name' => 'Học kỳ phụ',
+            'academic_year' => '2026–2027',
+            'start_date' => $firstTerm->start_date->toDateString(),
+            'end_date' => $firstTerm->end_date->toDateString(),
+            'status' => 'Sắp diễn ra',
+            'is_active' => false,
+        ]);
+        $retake = $web->replicate();
+        $retake->fill(['semester_id' => $sameDateLater->id, 'section_code' => 'WEB302.99'])->save();
+        $student->enrollments()->create(['section_id' => $retake->id, 'status' => Enrollment::REGISTERED]);
+        $student->grades()->create([
+            'section_id' => $retake->id, 'attendance_score' => 9, 'midterm_score' => 9, 'final_exam_score' => 9,
+            'final_score' => 9, 'gpa_score' => 4, 'letter_grade' => 'A',
+        ]);
+
+        $this->actingAs($user);
+        $earlierView = $this->get(route('sinhvien.ketqua', ['semester_id' => $firstTerm->id]))->assertOk();
+        $this->assertSame([
+            'registered' => 11, 'published' => 3, 'passed' => 0, 'debt' => 3,
+            'average10' => 5.8, 'average4' => 0.0, 'classification' => 'Kém',
+        ], $earlierView->viewData('cumulative'));
+
+        $laterView = $this->get(route('sinhvien.ketqua', ['semester_id' => $sameDateLater->id]))->assertOk();
+        $this->assertSame([
+            'registered' => 14, 'published' => 3, 'passed' => 3, 'debt' => 0,
+            'average10' => 9.0, 'average4' => 4.0, 'classification' => 'Xuất sắc',
+        ], $laterView->viewData('cumulative'));
     }
 
     public function test_student_downloads_only_own_published_grades_and_filtered_weekly_schedule(): void

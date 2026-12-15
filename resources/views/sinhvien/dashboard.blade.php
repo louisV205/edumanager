@@ -219,12 +219,12 @@
         <section class="kpi-row" aria-label="Tổng quan học tập">
           <div class="kpi-card">
             <div class="kpi-top"><span class="kpi-label">Điểm trung bình tích lũy</span><span class="kpi-icon blue">◉</span></div>
-            <div class="kpi-value">{{ $student->cpa === null ? "—" : number_format($student->cpa, 2) }}<span class="kpi-unit"> / 4.0</span></div>
-            <div class="kpi-foot">Theo hồ sơ đào tạo</div>
+            <div class="kpi-value">{{ $cumulative['average4'] === null ? "—" : number_format($cumulative['average4'], 2, ',', '') }}<span class="kpi-unit"> / 4.0</span></div>
+            <div class="kpi-foot">Theo điểm đã công bố</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-top"><span class="kpi-label">Tín chỉ đã hoàn thành</span><span class="kpi-icon teal">✓</span></div>
-            <div class="kpi-value">{{ $student->accumulated_credits }}<span class="kpi-unit"> / {{ $student->total_program_credits }} tín chỉ</span></div>
+            <div class="kpi-value">{{ $cumulative['passed'] }}<span class="kpi-unit"> / {{ $student->total_program_credits }} tín chỉ</span></div>
             <div class="kpi-foot">Đã hoàn thành {{ $progress }}% chương trình</div>
           </div>
           <div class="kpi-card">
@@ -338,9 +338,9 @@
                 <span class="text-link">{{ $progress }}%</span>
               </div>
               <div style="padding:0 19px 17px;">
-                <div class="progress-heading"><span>Đã hoàn thành</span><strong>{{ $student->accumulated_credits }} / {{ $student->total_program_credits }} tín chỉ</strong></div>
+                <div class="progress-heading"><span>Đã hoàn thành</span><strong>{{ $cumulative['passed'] }} / {{ $student->total_program_credits }} tín chỉ</strong></div>
                 <div class="progress"><i style="width: {{ $progress }}%"></i></div>
-                <div class="progress-heading"><span>Còn lại</span><strong>{{ max(0, $student->total_program_credits - $student->accumulated_credits) }} tín chỉ</strong></div>
+                <div class="progress-heading"><span>Còn lại</span><strong>{{ max(0, $student->total_program_credits - $cumulative['passed']) }} tín chỉ</strong></div>
               </div>
             </section>
           </aside>
