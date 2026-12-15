@@ -9,7 +9,7 @@ services:
     environment:
       APP_NAME: EduManager
       APP_ENV: local
-      APP_KEY: base64:EduManagerDockerDefaultKey1234567890123456=
+      APP_KEY: base64:vJ59CdDPFyWHsjMm9a8Vsk6CkcMPx7P5PkKjB4tMEDQ=
       APP_DEBUG: "true"
       APP_URL: http://localhost:8000
       DB_CONNECTION: mysql
@@ -38,7 +38,7 @@ services:
       - "3307:3306"
     volumes:
       - db_data:/var/lib/mysql
-      - ../EduManager_db(UpdateDiem).sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../edumanager_db_Final.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
       interval: 5s
