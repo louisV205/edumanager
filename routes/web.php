@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DuyetDiemController;
 use App\Http\Controllers\Admin\HocKyController as AdminHocKyController;
 use App\Http\Controllers\Admin\HocPhiController as AdminFees;
 use App\Http\Controllers\Admin\LichHocController;
@@ -77,6 +78,8 @@ Route::middleware(['auth', EnsureAdmin::class])->prefix('admin')->name('admin.')
     });
 
     Route::middleware('permission:sections.manage')->group(function () {
+        Route::get('/duyet-diem', [DuyetDiemController::class, 'index'])->name('grades');
+        Route::post('/duyet-diem/{section}', [DuyetDiemController::class, 'store'])->whereNumber('section')->name('grades.store');
         Route::get('/lop-hoc-phan', [AdminLopHocPhanController::class, 'index'])->name('lophocphan');
         Route::post('/lop-hoc-phan', [AdminLopHocPhanController::class, 'store'])->name('lophocphan.store');
         Route::put('/lop-hoc-phan/{id}', [AdminLopHocPhanController::class, 'update'])->name('lophocphan.update');

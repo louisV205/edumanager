@@ -260,4 +260,26 @@ class StudentEnrollmentTest extends TestCase
         $this->assertDatabaseMissing('enrollments', ['student_id' => $student->student->id, 'section_id' => $section->id]);
         $this->assertSame($section->current_enrollment, $section->fresh()->current_enrollment);
     }
+
+    public function test_cancel_failure_rolls_back_and_retry_repairs_a_stale_count(): void
+    {
+        $user = User::where('role', 'sinh_vien')->whereDoesntHave('student.enrollments')->firstOrFail();
+        $section = CourseSection::whereSectionCode('WEB302.01')->firstOrFail();
+        $this->actingAs($user)->postJson(route('sinhvien.dangky.store', $section))->assertOk();
+        $section->update(['current_enrollment' => 17]);
+        $fail = true;
+        CourseSection::updating(static function (CourseSection $item) use ($section, &$fail): void {
+            if ($item->is($section) && $fail) {
+                $fail = false;
+                throw new PDOException('Simulated cancellation failure');
+            }
+        });
+        $url = route('sinhvien.dangky.destroy', $section);
+        $this->delete($url)->assertSessionHas('error');
+        $this->assertSame(2, $section->enrollments()->registered()->count());
+        $this->assertSame(17, $section->fresh()->current_enrollment);
+        $this->deleteJson($url)->assertOk();
+        $this->assertSame(1, $section->enrollments()->registered()->count());
+        $this->assertSame(1, $section->fresh()->current_enrollment);
+    }
 }

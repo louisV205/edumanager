@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use PDOException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DiemController extends Controller
@@ -197,12 +198,15 @@ class DiemController extends Controller
             ['path' => $request->url(), 'query' => $request->except('page')]
         );
 
+        $returnNote = $foundSection?->grade_status === CourseSection::RETURNED
+            ? DB::table('admin_activities')->where('event', 'admin.grades.reject')->where('subject_id', $foundSection->id)->latest('id')->value('subject')
+            : null;
         $versions = DB::table('grade_versions')->where('lecturer_id', $lecturer->id)->where('section_id', $foundSection?->id)
             ->when($request->boolean('drafts'), fn ($q) => $q->where('action', 'draft'))
             ->latest('id')->paginate(8, ['id', 'created_at', 'action'], 'history')->withQueryString();
 
         return view('giangvien.nhap-diem', array_merge($header, compact(
-            'versions', 'classList',
+            'returnNote', 'versions', 'classList',
             'selectedCode',
             'currentClass',
             'totalStudents',
@@ -218,7 +222,11 @@ class DiemController extends Controller
 
     public function restore(Request $request, int $version, GradebookService $gradebook): RedirectResponse
     {
-        $code = $gradebook->restore($this->resolveLecturer(), $version);
+        try {
+            $code = $gradebook->restore($this->resolveLecturer(), $version);
+        } catch (PDOException $error) {
+            $this->writeFailed($error, 'grades', 'Không thể khôi phục bản nháp.');
+        }
 
         return redirect()->route('giangvien.nhapdiem', ['section' => $code])->with('success', 'Đã khôi phục bản nháp. Điểm chưa được công bố.');
     }
@@ -228,7 +236,7 @@ class DiemController extends Controller
         $score = ['nullable', 'numeric', 'between:0,10', 'decimal:0,2'];
         $data = $request->validate([
             'section_code' => ['required', 'string'],
-            'action' => ['sometimes', 'in:draft,finish,publish'],
+            'action' => ['sometimes', 'in:draft,finish,submit'],
             'grades' => ['sometimes', 'array'],
             'grades.*' => ['array:attendance,midterm,final_exam'],
             'grades.*.attendance' => $score,
@@ -237,10 +245,14 @@ class DiemController extends Controller
         ], ['grades.*.*.*' => 'Điểm phải từ 0 đến 10, tối đa hai chữ số thập phân.']);
 
         $action = $data['action'] ?? 'draft';
-        $gradebook->save($this->resolveLecturer(), $data['section_code'], $data['grades'] ?? [], $action);
+        try {
+            $gradebook->save($this->resolveLecturer(), $data['section_code'], $data['grades'] ?? [], $action);
+        } catch (PDOException $error) {
+            $this->writeFailed($error, 'grades', $action === 'submit' ? 'Không thể gửi duyệt.' : 'Không thể lưu bảng điểm.');
+        }
         $message = match ($action) {
-            'publish' => 'Đã công bố và khóa điểm lớp ',
-            'finish' => 'Đã hoàn tất. Kiểm tra lại trước khi công bố điểm lớp ',
+            'submit' => 'Đã gửi duyệt điểm lớp ',
+            'finish' => 'Đã hoàn tất. Kiểm tra lại trước khi gửi duyệt điểm lớp ',
             default => 'Đã lưu nháp lớp ',
         };
 

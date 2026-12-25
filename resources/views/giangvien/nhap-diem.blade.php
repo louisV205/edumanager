@@ -26,6 +26,7 @@
     </div>
   @endif
 
+  @if($returnNote)<p class="alert-toast" role="alert">Phòng Đào tạo trả lại bảng điểm {{ $returnNote }}</p>@endif
   @if($errors->any())
     <p role="alert" class="alert-toast" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;">{{ $errors->first() }}</p>
   @endif
@@ -78,7 +79,7 @@
     <p style="margin:16px 0"><a href="{{ route('giangvien.nhapdiem',['section'=>$selectedCode,'drafts'=>0]) }}">Tất cả phiên bản</a> · <a href="{{ route('giangvien.nhapdiem',['section'=>$selectedCode,'drafts'=>1]) }}">Bản nháp</a></p>
     @forelse($versions as $version)
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #edf1f6;padding:10px 0">
-        <span>{{ ['draft'=>'Bản nháp','finish'=>'Hoàn tất','publish'=>'Công bố'][$version->action] }} #{{ $version->id }} · {{ \Carbon\Carbon::parse($version->created_at)->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i:s') }}</span>
+        <span>{{ ['draft'=>'Bản nháp','finish'=>'Hoàn tất','submit'=>'Gửi duyệt','approve'=>'Đã duyệt','reject'=>'Trả lại','publish'=>'Công bố'][$version->action] }} #{{ $version->id }} · {{ \Carbon\Carbon::parse($version->created_at)->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i:s') }}</span>
         @if(!$currentClass['is_locked'] && $version->action==='draft')
           <form method="post" action="{{ route('giangvien.restore',$version->id) }}" data-confirm="Thay điểm hiện tại của cả lớp bằng bản nháp #{{ $version->id }}? Các lần lưu trước vẫn được giữ lại." data-submit="Khôi phục">
             @csrf
@@ -211,7 +212,7 @@
       </section>
       @php
         $st = $currentClass['status'] ?? 'Chưa nhập';
-        $isPublished = in_array($st, ['Đã công bố', 'Đã khóa'], true) || $currentClass['is_locked'];
+        $isPublished = in_array($st, ['Đã công bố', 'Đã khóa'], true);
         $isFinished = $st === 'Đã hoàn tất';
       @endphp
       <div class="bottom-action-bar" style="flex-wrap: wrap; gap: 12px;">
@@ -228,18 +229,18 @@
             </span>
             <span style="color: #94a3b8;">→</span>
             <span style="padding: 2px 8px; border-radius: 999px; font-weight: 600; background: {{ $isPublished ? '#dcfce7' : '#f1f5f9' }}; color: {{ $isPublished ? '#15803d' : '#64748b' }};">
-              3. Công bố &amp; Khóa
+              3. Gửi duyệt · Phòng Đào tạo công bố
             </span>
           </div>
         </div>
         @if(!$currentClass['is_locked'] && $totalStudents > 0)
           <div class="action-buttons" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <button type="submit" name="action" value="draft" class="btn-draft">Lưu nháp</button>
-            <button type="submit" name="action" value="finish" data-confirm="Hoàn tất bảng điểm lớp {{ $selectedCode }} để kiểm tra trước khi công bố?" class="btn-save-grade">Hoàn tất bảng điểm</button>
+            <button type="submit" name="action" value="finish" data-confirm="Hoàn tất bảng điểm lớp {{ $selectedCode }} để kiểm tra trước khi gửi duyệt?" class="btn-save-grade">Hoàn tất bảng điểm</button>
             @if($currentClass['status'] === 'Đã hoàn tất')
               <span style="width: 1px; height: 24px; background: #d9e1e8; margin: 0 4px;"></span>
-              <button type="submit" form="publishGrades" class="btn-save-grade" style="background: #0f766e; border-color: #0f766e;" title="Công bố điểm cho sinh viên và khóa chỉnh sửa">
-                🔒 Công bố và khóa điểm
+              <button type="submit" form="submitGrades" class="btn-save-grade" style="background: #0f766e; border-color: #0f766e;" title="Gửi bảng điểm cho Phòng Đào tạo">
+                Gửi duyệt
               </button>
             @endif
           </div>
@@ -247,10 +248,10 @@
       </div>
     </div>
   </form>
-  <form id="publishGrades" data-confirm="Công bố và khóa điểm lớp {{ $selectedCode }}? Bạn sẽ không thể sửa tiếp." data-submit="Công bố" action="{{ route('giangvien.nhapdiem.store') }}" method="POST">
+  <form id="submitGrades" data-confirm="Gửi duyệt bảng điểm lớp {{ $selectedCode }}? Bạn sẽ không thể sửa tiếp." data-submit="Gửi duyệt" action="{{ route('giangvien.nhapdiem.store') }}" method="POST">
     @csrf
     <input type="hidden" name="section_code" value="{{ $selectedCode }}">
-    <input type="hidden" name="action" value="publish">
+    <input type="hidden" name="action" value="submit">
   </form>
   <p class="scope-note">Chuyên cần 10%, giữa kỳ 30%, cuối kỳ 60%. Điểm thi và tổng kết đều phải từ 4 để đạt. Lưu nháp từng trang trước khi chuyển trang. Chỉ điểm đã công bố mới hiển thị cho sinh viên.</p>
   <script>
@@ -279,7 +280,8 @@
       if (filled.length === 3) {
         const nums = vals.map(Number);
         if (nums.every(n => !Number.isNaN(n) && n >= 0 && n <= 10)) {
-          const total = Math.round((nums[0] * 0.1 + nums[1] * 0.3 + nums[2] * 0.6) * 100) / 100;
+          const [attendance, midterm, exam] = nums.map(n => Math.round(n * 100));
+          const total = Math.round((attendance + 3 * midterm + 6 * exam) / 10) / 100;
           const letter = computeLetter(total, nums[2]);
           finalCell.innerHTML = total.toFixed(2) +
             ' <span style="display:inline-block; margin-left:4px; padding:2px 6px; border-radius:5px; background:#e8f1f8; color:#245b8f; font-size:11px;">' + letter + '</span>';
@@ -310,10 +312,10 @@
     document.addEventListener('submit', event => {
       if (event.target === gradeForm) queueMicrotask(() => { if (!event.defaultPrevented) changed = false; });
     });
-    document.getElementById('publishGrades').addEventListener('submit', event => {
+    document.getElementById('submitGrades').addEventListener('submit', event => {
       if (changed) {
         event.preventDefault();
-        document.getElementById('gradeState').textContent = 'Hãy lưu các thay đổi trước khi công bố.';
+        document.getElementById('gradeState').textContent = 'Hãy lưu các thay đổi trước khi gửi duyệt.';
       }
     });
     function confirmLeaveIfDirty(message) {

@@ -139,8 +139,8 @@ class LopHocPhanController extends Controller
     {
         $data = $request->validate([
             'section_code' => ['required', 'string', 'max:30', Rule::unique('course_sections')],
-            'course_id' => 'required|exists:courses,id',
-            'semester_id' => 'required|exists:semesters,id',
+            'course_id' => 'required|integer|exists:courses,id',
+            'semester_id' => 'required|integer|exists:semesters,id',
         ]);
         $data['section_code'] = strtoupper(trim($data['section_code']));
 
@@ -161,15 +161,19 @@ class LopHocPhanController extends Controller
     {
         $slots = $this->timeSlots();
         $rules = [
-            'lecturer_id' => [$assignOnly ? 'required' : 'nullable', 'exists:lecturers,id'],
-            'schedule_text' => ['required', Rule::in(array_keys($slots))],
+            'lecturer_id' => [$assignOnly ? 'required' : 'nullable', 'integer', 'exists:lecturers,id'],
+            'schedule_text' => ['required', 'string', Rule::in(array_keys($slots))],
             'room' => 'required|string|max:50',
         ];
         if (! $assignOnly) {
             $rules['capacity'] = 'required|integer|min:10|max:200';
             $rules['status'] = 'required|in:Đang mở,Sắp mở,Đã kết thúc';
         }
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, [
+            'lecturer_id.*' => 'Vui lòng chọn giảng viên hợp lệ.',
+            'schedule_text.*' => 'Vui lòng chọn lịch học hợp lệ.',
+            'capacity.*' => 'Sĩ số tối đa phải là số nguyên từ 10 đến 200.',
+        ]);
         $slot = $slots[$data['schedule_text']] + ['room' => trim($data['room'])];
 
         DB::transaction(function () use ($request, $section, $slot, $data) {
@@ -178,7 +182,11 @@ class LopHocPhanController extends Controller
                 $section = CourseSection::lockForUpdate()->findOrFail($section->id);
             }
             $section->fill(collect($data)->only(['capacity', 'status', 'lecturer_id'])->all());
-            if ($section->capacity < $section->enrollments()->registered()->count()) {
+            if (in_array($section->grade_status, [CourseSection::PENDING, CourseSection::APPROVED], true) && $section->isDirty('lecturer_id')) {
+                throw ValidationException::withMessages(['lecturer_id' => 'Không thể đổi giảng viên khi bảng điểm đang chờ duyệt hoặc đã duyệt.']);
+            }
+            $section->current_enrollment = $section->exists ? $section->lockedEnrollmentCount() : 0;
+            if ($section->capacity < $section->current_enrollment) {
                 throw ValidationException::withMessages(['capacity' => 'Sĩ số tối đa thấp hơn số sinh viên đang học.']);
             }
             if ($section->status === 'Đang mở' && ($semester->status === 'Đã kết thúc' || $section->course->status !== Course::ACTIVE)) {

@@ -152,7 +152,7 @@ class ThongBaoController extends Controller
         $data = $request->validate(['published_at' => ['required', 'date_format:Y-m-d\TH:i']], [
             'published_at.*' => 'Hãy chọn ngày và giờ gửi thông báo.',
         ]);
-        $time = Carbon::parse($data['published_at'], 'Asia/Ho_Chi_Minh')->utc();
+        $time = Carbon::parse($data['published_at'], 'Asia/Ho_Chi_Minh')->timezone(config('app.timezone'));
         if (! $time->isFuture()) {
             throw ValidationException::withMessages(['published_at' => 'Giờ gửi phải sau thời điểm hiện tại.']);
         }

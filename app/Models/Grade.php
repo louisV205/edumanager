@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -27,13 +28,39 @@ class Grade extends Model
         'midterm_score' => 'float',
         'final_exam_score' => 'float',
         'final_score' => 'float',
-        'gpa_score' => 'float',
         'is_locked' => 'boolean',
     ];
 
     public static function isPassing(float $total, float $exam): bool
     {
         return $total >= 4 && $exam >= 4;
+    }
+
+    /** @return array{float|int, string} */
+    public static function conversion(float $total, float $exam): array
+    {
+        return match (true) {
+            ! self::isPassing($total, $exam) => [0, 'F'],
+            $total >= 8.5 => [4, 'A'],
+            $total >= 8 => [3.5, 'B+'],
+            $total >= 7 => [3, 'B'],
+            $total >= 6.5 => [2.5, 'C+'],
+            $total >= 5.5 => [2, 'C'],
+            $total >= 5 => [1.5, 'D+'],
+            default => [1, 'D'],
+        };
+    }
+
+    protected function letterGrade(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->final_score === null || $this->final_exam_score === null
+            ? null : self::conversion($this->final_score, $this->final_exam_score)[1]);
+    }
+
+    protected function gpaScore(): Attribute
+    {
+        return Attribute::get(fn (): ?float => $this->final_score === null || $this->final_exam_score === null
+            ? null : self::conversion($this->final_score, $this->final_exam_score)[0]);
     }
 
     public function passed(): bool

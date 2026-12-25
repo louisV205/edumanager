@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\HocPhiService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PDOException;
 use Tests\TestCase;
 
 class TuitionTest extends TestCase
@@ -140,5 +141,26 @@ class TuitionTest extends TestCase
         $this->actingAs($this->student)->get('/sinhvien/hoc-phi')->assertSee('Đã hoàn tất')->assertDontSee('Báo đã chuyển khoản');
         $this->post($path, ['bank_reference' => 'BANK-321'] + $data)->assertSessionHasErrors('amount');
         $this->assertDatabaseHas('v_tuition_balances', ['balance' => 0, 'paid_amount' => 6000000, 'payment_status' => 'paid']);
+    }
+
+    public function test_failed_payment_review_preserves_balance_and_can_be_retried_once(): void
+    {
+        $id = $this->invoice();
+        app(HocPhiService::class)->reportTransfer($id, $this->sid, 1000000, 'QA-123');
+        $url = '/admin/hoc-phi/giao-dich/'.DB::table('payments')->sole()->id;
+        $input = ['decision' => 'accept', 'verified' => '1', 'invoice_id' => $id];
+        $fail = true;
+        DB::connection()->beforeExecuting(static function (string $sql) use (&$fail): void {
+            if ($fail && str_starts_with($sql, 'update') && str_contains($sql, 'payments')) {
+                $fail = false;
+                throw new PDOException('Simulated payment failure');
+            }
+        });
+        $this->actingAs($this->admin)->patch($url, $input)->assertSessionHasErrors('review')->assertSessionMissing('success');
+        $this->assertDatabaseHas('payments', ['status' => 'pending', 'reviewed_by' => null]);
+        $this->assertDatabaseHas('v_tuition_balances', ['balance' => 6000000]);
+        $this->patch($url, $input)->assertSessionHasNoErrors();
+        $this->patch($url, $input)->assertSessionHasErrors('review');
+        $this->assertDatabaseHas('v_tuition_balances', ['balance' => 5000000]);
     }
 }

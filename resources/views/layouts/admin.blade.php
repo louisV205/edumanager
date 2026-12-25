@@ -59,6 +59,7 @@
             <a class="{{ request()->is('admin/lop-hoc-phan*') ? 'active' : '' }}" href="{{ route('admin.lophocphan') }}">
               <span class="nav-icon">▦</span>Lớp học phần
             </a>
+            <a href="{{ route('admin.grades') }}" @class(['active' => request()->routeIs('admin.grades')])><span class="nav-icon">✓</span>Duyệt bảng điểm</a>
             <a class="{{ request()->is('admin/dot-dang-ky*') ? 'active' : '' }}" href="{{ url('/admin/dot-dang-ky') }}">
               <span class="nav-icon">◫</span>Đợt đăng ký tín chỉ
             </a>

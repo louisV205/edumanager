@@ -137,4 +137,41 @@ class AcademicCalendarTest extends TestCase
         $this->delete('/sinhvien/dang-ky/'.$class->id)->assertSessionHasNoErrors();
         $this->get($url)->assertDontSee('WEB.NV');
     }
+
+    public function test_study_options_require_passing_both_total_and_exam(): void
+    {
+        $this->requireMysql();
+        $this->section->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        $grade = $this->student->student->grades()->where('section_id', $this->section->id)->firstOrFail();
+        foreach ([[5.8, 3, 'retake'], [3.99, 4, 'retake'], [4, 4, 'improvement']] as [$total,$exam,$type]) {
+            $grade->update(['final_score' => $total, 'final_exam_score' => $exam]);
+            $this->assertDatabaseHas('v_study_options', ['grade_id' => $grade->id, 'study_type' => $type]);
+        }
+    }
+
+    public function test_exam_blocks_overlapping_lesson_but_allows_adjacent_slot(): void
+    {
+        $this->requireMysql();
+        $target = CourseSection::where('section_code', 'DBI202.02')->firstOrFail();
+        $target->enrollments()->delete();
+        $target->grades()->delete();
+        $target->update(['current_enrollment' => 0]);
+        $student = User::where('role', 'sinh_vien')->whereKeyNot($this->student->id)->firstOrFail();
+        $student->student->enrollments()->create(['section_id' => $this->section->id, 'status' => 'Đã đăng ký']);
+        DB::table('course_sections')->where('id', $this->section->id)->update(['session_count' => 1]);
+        DB::table('section_sessions')->insert(['section_id' => $this->section->id, 'session_no' => 1, 'room' => 'A101', 'starts_at' => '2026-11-16 08:00:00', 'ends_at' => '2026-11-16 10:00:00', 'updated_by' => $this->admin->id]);
+        $slot = ['starts_at' => '2026-11-23 08:00:00', 'ends_at' => '2026-11-23 10:00:00', 'updated_by' => $this->admin->id];
+        DB::table('section_sessions')->insert([
+            ['section_id' => $this->section->id, 'session_no' => 0, 'room' => 'A101'] + $slot,
+            ['section_id' => $target->id, 'session_no' => 1, 'room' => 'B102'] + $slot,
+        ]);
+        $url = route('sinhvien.dangky.store', $target);
+        $this->actingAs($student)->postJson($url)->assertUnprocessable()->assertJsonValidationErrors('lich_hoc');
+        $this->assertDatabaseMissing('enrollments', ['student_id' => $student->student->id, 'section_id' => $target->id]);
+        $this->assertSame(0, $target->fresh()->current_enrollment);
+        DB::table('section_sessions')->where('section_id', $target->id)->update(['starts_at' => '2026-11-23 10:00:00', 'ends_at' => '2026-11-23 12:00:00']);
+        $this->postJson($url)->assertOk();
+        $this->assertSame(1, $target->fresh()->current_enrollment);
+        $this->assertDatabaseHas('section_sessions', ['section_id' => $this->section->id, 'session_no' => 0, 'status' => 'scheduled']);
+    }
 }

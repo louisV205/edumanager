@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\AdminActivity;
 use App\Models\CourseSection;
 use App\Models\Grade;
 use App\Models\Lecturer;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,7 +20,7 @@ class GradebookService
             $section = CourseSection::where('section_code', $code)->lockForUpdate()->firstOrFail();
             abort_unless($section->lecturer_id === $lecturer->id, 403);
             if ($section->gradesLocked()) {
-                throw ValidationException::withMessages(['grades' => 'Bảng điểm đã khóa hoặc đã công bố.']);
+                throw ValidationException::withMessages(['grades' => 'Bảng điểm đã gửi duyệt hoặc đã khóa.']);
             }
 
             $ids = $section->enrollments()->registered()->pluck('student_id');
@@ -27,8 +29,8 @@ class GradebookService
                 throw ValidationException::withMessages(['grades' => 'Danh sách lớp đã thay đổi. Vui lòng tải lại.']);
             }
 
-            if ($action === 'publish' && $rows) {
-                throw ValidationException::withMessages(['grades' => 'Hãy lưu thay đổi trước khi công bố.']);
+            if ($action === 'submit' && $rows) {
+                throw ValidationException::withMessages(['grades' => 'Hãy lưu thay đổi trước khi gửi duyệt.']);
             }
 
             $updates = [];
@@ -55,19 +57,18 @@ class GradebookService
             $activeGrades = $section->grades()->whereIn('student_id', $ids);
             $complete = (clone $activeGrades)->complete()->count();
             if ($action !== 'draft' && $complete !== $ids->count()) {
-                if ($action === 'publish' || ! $updates) {
+                if ($action === 'submit' || ! $updates) {
                     throw ValidationException::withMessages(['grades' => 'Chưa đủ điểm của cả lớp. Hãy nhập đủ điểm trước khi hoàn tất.']);
                 }
                 $incompleteForFinish = true;
                 $action = 'draft';
             }
 
-            if ($action === 'publish') {
+            if ($action === 'submit') {
                 if ($section->grade_status !== 'Đã hoàn tất') {
-                    throw ValidationException::withMessages(['grades' => 'Hãy hoàn tất và kiểm tra bảng điểm trước khi công bố.']);
+                    throw ValidationException::withMessages(['grades' => 'Hãy hoàn tất và kiểm tra bảng điểm trước khi gửi duyệt.']);
                 }
-                $activeGrades->update(['is_locked' => true]);
-                $section->grade_status = CourseSection::GRADES_PUBLISHED;
+                $section->grade_status = CourseSection::PENDING;
             } elseif ($action === 'finish') {
                 $section->grade_status = 'Đã hoàn tất';
             } else {
@@ -89,6 +90,42 @@ class GradebookService
         if ($incompleteForFinish) {
             throw ValidationException::withMessages(['grades' => 'Đã lưu tạm điểm vừa nhập, nhưng chưa đủ điểm của cả lớp để hoàn tất. Hãy nhập đủ điểm tất cả sinh viên hoặc dùng Lưu nháp.']);
         }
+    }
+
+    public function review(User $admin, int $sectionId, int $version, string $action, ?string $reason): void
+    {
+        DB::transaction(function () use ($admin, $sectionId, $version, $action, $reason): void {
+            $section = CourseSection::lockForUpdate()->findOrFail($sectionId);
+            $latest = DB::table('grade_versions')->where('section_id', $sectionId)->latest('id')->first();
+            $expected = $action === 'publish' ? CourseSection::APPROVED : CourseSection::PENDING;
+            if ($section->grade_status !== $expected || $latest?->id !== $version || $latest->lecturer_id !== $section->lecturer_id) {
+                throw ValidationException::withMessages(['grades' => 'Bảng điểm đã thay đổi. Vui lòng tải lại.']);
+            }
+
+            $ids = $section->enrollments()->registered()->pluck('student_id');
+            $grades = $section->grades()->whereIn('student_id', $ids);
+            if ($action !== 'reject' && ($ids->isEmpty() || (clone $grades)->complete()->count() !== $ids->count())) {
+                throw ValidationException::withMessages(['grades' => 'Chưa đủ điểm của cả lớp.']);
+            }
+            $section->grade_status = match ($action) {
+                'approve' => CourseSection::APPROVED,
+                'reject' => CourseSection::RETURNED,
+                'publish' => CourseSection::GRADES_PUBLISHED,
+            };
+            if ($action === 'publish') {
+                $grades->update(['is_locked' => true]);
+            }
+            $section->save();
+            DB::table('grade_versions')->insert([
+                'section_id' => $sectionId, 'lecturer_id' => $section->lecturer_id,
+                'action' => $action, 'scores' => $latest->scores, 'created_at' => now(),
+            ]);
+            AdminActivity::create([
+                'admin_id' => $admin->id, 'admin_name' => $admin->name,
+                'event' => 'admin.grades.'.$action, 'subject_id' => $sectionId,
+                'subject' => $section->section_code.' #'.$version.($action === 'reject' ? ' — '.$reason : ''),
+            ]);
+        }, 3);
     }
 
     public function restore(Lecturer $lecturer, int $version): string
@@ -120,16 +157,7 @@ class GradebookService
 
         $total = round($scores['attendance_score'] * 0.1 + $scores['midterm_score'] * 0.3 + $scores['final_exam_score'] * 0.6, 2);
         $passed = Grade::isPassing($total, $scores['final_exam_score']);
-        [$gpa, $letter] = match (true) {
-            ! $passed => [0, 'F'],
-            $total >= 8.5 => [4, 'A'],
-            $total >= 8 => [3.5, 'B+'],
-            $total >= 7 => [3, 'B'],
-            $total >= 6.5 => [2.5, 'C+'],
-            $total >= 5.5 => [2, 'C'],
-            $total >= 5 => [1.5, 'D+'],
-            default => [1, 'D'],
-        };
+        [$gpa, $letter] = Grade::conversion($total, $scores['final_exam_score']);
 
         return $scores + [
             'final_score' => $total, 'gpa_score' => $gpa, 'letter_grade' => $letter,
