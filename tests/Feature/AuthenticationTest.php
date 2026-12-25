@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -137,5 +138,22 @@ class AuthenticationTest extends TestCase
         $valid->assertRedirect('/admin/tai-khoan');
         $valid->assertSessionHas('password_success');
         $this->assertTrue(Hash::check('SecurePass99', $admin->fresh()->password));
+    }
+
+    public function test_mail_failure_removes_the_code_and_allows_a_new_request(): void
+    {
+        $this->seed();
+        $email = User::where('role', 'sinh_vien')->firstOrFail()->email;
+        $mailer = Mail::getFacadeRoot();
+        Mail::shouldReceive('raw')->once()->andThrow(new RuntimeException('Simulated SMTP failure'));
+        $this->post('/quen-mat-khau', ['email' => $email])->assertRedirect(route('password.request'))
+            ->assertSessionHasErrors(['email' => 'Chưa gửi được mã. Vui lòng thử lại sau.'])
+            ->assertSessionMissing('password_reset');
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $email]);
+        Mail::swap($mailer);
+        $this->post('/quen-mat-khau', ['email' => $email])->assertRedirect(route('password.verify'));
+        $mail = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+        preg_match('/[0-9]{6}/', $mail->getTextBody(), $match);
+        $this->post('/xac-minh-ma', ['otp' => $match[0]])->assertRedirect(route('password.reset'));
     }
 }

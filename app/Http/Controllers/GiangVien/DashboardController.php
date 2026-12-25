@@ -45,7 +45,7 @@ class DashboardController extends Controller
         $tongSinhVien = $enrollmentCounts->sum();
 
         $lopCanCapNhatDiem = $mySections
-            ->whereIn('grade_status', ['Chưa nhập', 'Đang nhập'])
+            ->whereIn('grade_status', ['Chưa nhập', 'Trả lại', 'Đang nhập'])
             ->count();
 
         $now = Carbon::now('Asia/Ho_Chi_Minh');
@@ -69,7 +69,7 @@ class DashboardController extends Controller
         $enteredCounts = Grade::completedCounts($sectionIds);
 
         $lopCanNhap = [];
-        foreach ($mySections->whereIn('grade_status', ['Chưa nhập', 'Đang nhập', 'Đang mở'])->take(3) as $sec) {
+        foreach ($mySections->whereIn('grade_status', ['Chưa nhập', 'Trả lại', 'Đang nhập', 'Đang mở'])->take(3) as $sec) {
             $totalSv = (int) ($enrollmentCounts[$sec->id] ?? 0);
             $entered = (int) ($enteredCounts[$sec->id] ?? 0);
             $percent = $totalSv > 0 ? min(100, (int) round(($entered / $totalSv) * 100)) : 0;

@@ -36,6 +36,7 @@ class AdminActivity extends Model
     public function category(): string
     {
         return match (explode('.', $this->event)[1] ?? '') {
+            'grades' => 'Bảng điểm',
             'hocky' => 'Học kỳ',
             'lophocphan' => 'Lớp học phần',
             'thongbao' => 'Thông báo',
@@ -59,6 +60,9 @@ class AdminActivity extends Model
             'admin.lophocphan.destroy' => 'Xóa lớp học phần',
             'admin.thongbao.store' => 'Tạo thông báo',
             'admin.thongbao.update' => 'Cập nhật thông báo',
+            'admin.grades.approve' => 'Phê duyệt bảng điểm',
+            'admin.grades.reject' => 'Trả lại bảng điểm',
+            'admin.grades.publish' => 'Công bố điểm',
             'admin.thongbao.publish' => 'Phát hành thông báo',
             'admin.thongbao.schedule' => 'Hẹn giờ thông báo',
             'admin.thongbao.destroy' => 'Xóa thông báo',

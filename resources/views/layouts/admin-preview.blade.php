@@ -26,6 +26,7 @@
         'dot-dang-ky' => ['◫', 'Đợt đăng ký tín chỉ'],
     ];
     $sidebar = [
+        'duyet-diem'=>['Duyệt bảng điểm','Kiểm tra, trả lại hoặc công bố điểm theo lớp học phần.'],
         'lich-hoc'=>['Quản lý lịch học','Xếp lịch, nghỉ lễ và xử lý yêu cầu của giảng viên.'],
         'nguyen-vong'=>['Lớp nguyện vọng','Xét nguyện vọng học lại, học cải thiện.'],
         'dashboard' => ['Quản trị đào tạo', 'Theo dõi danh mục và công việc của Phòng Đào tạo.'],
@@ -79,6 +80,7 @@
             <a href="{{ route('admin.lophocphan') }}" @class(['active' => request()->is('admin/lop-hoc-phan*')])>
                 <span class="nav-icon" aria-hidden="true">▦</span>Lớp học phần
             </a>
+            <a href="{{ route('admin.grades') }}" @class(['active' => request()->routeIs('admin.grades')])><span class="nav-icon">✓</span>Duyệt bảng điểm</a>
             <a href="{{ route('admin.thongbao') }}" @class(['active' => request()->is('admin/thong-bao*')])>
                 <span class="nav-icon" aria-hidden="true">◉</span>Thông báo
             </a>
@@ -94,10 +96,10 @@
             @if($errors->any())<p class="lc-alert bad" role="alert">{{ $errors->first() }}</p>@endif
         @endif
         @yield('content')
-        @if (request()->routeIs('admin.hocphi', 'admin.thongbao'))
+        @if (request()->routeIs('admin.hocphi', 'admin.thongbao', 'admin.grades'))
             @include('portal.confirm')
         @endif
-        @if (!in_array($screen, ['dashboard', 'nguoi-dung', 'ho-so', 'mon-hoc', 'dot-dang-ky', 'hoc-ky', 'lop-hoc-phan', 'thong-bao', 'tai-khoan', 'hoc-phi', 'lich-hoc', 'nguyen-vong'], true))
+        @if (!in_array($screen, ['dashboard', 'nguoi-dung', 'ho-so', 'mon-hoc', 'dot-dang-ky', 'hoc-ky', 'lop-hoc-phan', 'thong-bao', 'tai-khoan', 'hoc-phi', 'lich-hoc', 'nguyen-vong', 'duyet-diem'], true))
             <p class="preview-note">Các khối và danh mục chưa nối API đang dùng dữ liệu mẫu.</p>
         @endif
     </main>

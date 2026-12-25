@@ -225,7 +225,7 @@
             <table class="summary-table" aria-labelledby="term-summary">
               <tbody>
                 <tr><th scope="row">Điểm trung bình học kỳ (hệ 10)</th><td>{{ $formatScore($term['average10']) }}</td></tr>
-                <tr><th scope="row">Điểm trung bình học kỳ (hệ 4)</th><td>{{ $formatScore($term['average4']) }}</td></tr>
+                <tr><th scope="row">Điểm trung bình học kỳ (hệ 4) · GPA</th><td>{{ $formatScore($term['average4']) }}</td></tr>
                 <tr><th scope="row">Tín chỉ đã đăng ký trong kỳ</th><td>{{ $term['registered'] }}</td></tr>
                 <tr><th scope="row">Tín chỉ đã công bố điểm</th><td>{{ $term['published'] }}</td></tr>
                 <tr><th scope="row">Tổng số tín chỉ đạt trong kỳ</th><td>{{ $passedCredits }}</td></tr>
@@ -241,7 +241,7 @@
             <table class="summary-table" aria-labelledby="cumulative-summary">
               <tbody>
                 <tr><th scope="row">Điểm trung bình tích lũy (hệ 10)</th><td>{{ $formatScore($cumulative['average10']) }}</td></tr>
-                <tr><th scope="row">Điểm trung bình tích lũy (hệ 4)</th><td>{{ $formatScore($cumulative['average4']) }}</td></tr>
+                <tr><th scope="row">Điểm trung bình tích lũy (hệ 4) · CPA</th><td>{{ $formatScore($cumulative['average4']) }}</td></tr>
                 <tr><th scope="row">Tổng số tín chỉ đã đăng ký</th><td>{{ $cumulative['registered'] }}</td></tr>
                 <tr><th scope="row">Tổng số tín chỉ tích lũy</th><td>{{ $cumulative['passed'] }}</td></tr>
                 <tr><th scope="row">Tổng số tín chỉ nợ</th><td>{{ $cumulative['debt'] }}</td></tr>

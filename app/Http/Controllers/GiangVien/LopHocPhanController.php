@@ -87,7 +87,7 @@ class LopHocPhanController extends Controller
 
             $statusClass = match ($sec->grade_status) {
                 'Chưa nhập' => 'pending',
-                'Đã hoàn tất', 'Đã khóa', 'Đã công bố' => 'done',
+                'Đã hoàn tất', 'Chờ duyệt', 'Đã duyệt', 'Đã khóa', 'Đã công bố' => 'done',
                 default => '',
             };
 

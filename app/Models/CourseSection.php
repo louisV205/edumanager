@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class CourseSection extends Model
 {
+    public const PENDING = 'Chờ duyệt';
+
+    public const APPROVED = 'Đã duyệt';
+
+    public const RETURNED = 'Trả lại';
+
     public const GRADES_PUBLISHED = 'Đã công bố';
 
     protected $fillable = [
@@ -65,12 +71,18 @@ class CourseSection extends Model
 
     public function gradesLocked(): bool
     {
-        return in_array($this->grade_status, ['Đã khóa', self::GRADES_PUBLISHED], true);
+        return in_array($this->grade_status, ['Đã khóa', self::PENDING, self::APPROVED, self::GRADES_PUBLISHED], true);
     }
 
     public function rosterClosed(): bool
     {
         return $this->gradesLocked() || $this->grade_status === 'Đã hoàn tất';
+    }
+
+    /** Đọc sĩ số mới nhất trong giao dịch đã khóa lớp, kể cả ở REPEATABLE READ. */
+    public function lockedEnrollmentCount(): int
+    {
+        return $this->enrollments()->registered()->lockForUpdate()->pluck('id')->count();
     }
 
     public function isFull(): bool

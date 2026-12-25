@@ -39,7 +39,7 @@ class DangKyHocPhanService
                 throw ValidationException::withMessages(['hoc_phan' => 'Lớp đã chốt danh sách hoặc bạn đã có điểm.']);
             }
 
-            $occupied = $section->enrollments()->registered()->count();
+            $occupied = $section->lockedEnrollmentCount();
             if ($occupied >= $section->capacity) {
                 throw ValidationException::withMessages(['hoc_phan' => 'Lớp học phần đã đủ sĩ số.']);
             }
@@ -86,7 +86,7 @@ class DangKyHocPhanService
                 throw ValidationException::withMessages(['hoc_phan' => 'Không thể hủy lớp đã chốt danh sách hoặc đã có điểm.']);
             }
             $enrollment->update(['status' => Enrollment::CANCELED, 'canceled_at' => now()]);
-            $section->update(['current_enrollment' => $section->enrollments()->registered()->count()]);
+            $section->update(['current_enrollment' => $section->lockedEnrollmentCount()]);
         }, 3);
     }
 

@@ -12,3 +12,16 @@
 .gitignore
 docker-compose.yml
 Dockerfile
+.env*
+**/.env*
+auth.json
+**/*.sql
+**/*.sqlite*
+bootstrap/cache/*.php
+storage/framework/
+storage/logs/
+storage/app/
+*.pem
+*.key
+*.bundle
+.phpunit.result.cache

@@ -98,7 +98,7 @@
         </label>
 
         <select class="select-filter" name="status" onchange="this.form.submit()" aria-label="Lọc tình trạng nhập điểm">
-          @foreach(['Tất cả tình trạng', 'Chưa nhập', 'Đang nhập', 'Đã hoàn tất', 'Đã công bố', 'Đã khóa'] as $status)
+          @foreach(['Tất cả tình trạng', 'Chưa nhập', 'Đang nhập', 'Đã hoàn tất', 'Chờ duyệt', 'Trả lại', 'Đã duyệt', 'Đã công bố', 'Đã khóa'] as $status)
             <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>
           @endforeach
         </select>

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use PDOException;
 
 class HocPhiController extends Controller
 {
@@ -64,7 +65,11 @@ class HocPhiController extends Controller
             'verified.*' => 'Cần đối chiếu mã giao dịch và số tiền với sao kê trước khi xác nhận.',
         ]);
         $accept = $values['decision'] === 'accept';
-        $fees->review($payment, $values['invoice_id'], $request->user()->id, $accept, $values['review_note'] ?? null);
+        try {
+            $fees->review($payment, $values['invoice_id'], $request->user()->id, $accept, $values['review_note'] ?? null);
+        } catch (PDOException $error) {
+            $this->writeFailed($error, 'review', 'Không thể lưu kết quả đối soát.');
+        }
 
         return back()->with('success', $accept ? 'Đã ghi nhận khoản thu và cập nhật công nợ.' : 'Đã từ chối giao dịch và lưu lý do.');
     }
@@ -81,7 +86,11 @@ class HocPhiController extends Controller
         if ((int) substr($year, 5) !== (int) substr($year, 0, 4) + 1) {
             throw ValidationException::withMessages(['academic_year' => 'Hai năm phải liên tiếp nhau.']);
         }
-        DB::statement('CALL edu_set_rate(?, ?, ?)', [$year, $values['price_per_credit'], $request->user()->id]);
+        try {
+            DB::statement('CALL edu_set_rate(?, ?, ?)', [$year, $values['price_per_credit'], $request->user()->id]);
+        } catch (PDOException $error) {
+            $this->writeFailed($error, 'price_per_credit', 'Không thể lưu đơn giá học phí.');
+        }
 
         return back()->with('success', "Đã lưu đơn giá năm học {$year}. Các phiếu đã chốt giữ nguyên số tiền.");
     }
@@ -94,8 +103,12 @@ class HocPhiController extends Controller
             'preview' => 'required|string|size:64', 'discount_amount' => 'required|integer|min:0',
             'due_date' => 'required|date_format:Y-m-d|after_or_equal:'.now('Asia/Ho_Chi_Minh')->toDateString(),
         ], ['due_date.*' => 'Hạn nộp phải từ hôm nay trở đi.', 'discount_amount.*' => 'Nhập số tiền miễn giảm hợp lệ.']);
-        $fees->finalize($values['student_id'], $values['semester_id'], $request->user()->id,
-            $values['due_date'], $values['discount_amount'], $values['preview']);
+        try {
+            $fees->finalize($values['student_id'], $values['semester_id'], $request->user()->id,
+                $values['due_date'], $values['discount_amount'], $values['preview']);
+        } catch (PDOException $error) {
+            $this->writeFailed($error, 'invoice', 'Không thể chốt phiếu học phí.');
+        }
 
         return redirect()->route('admin.hocphi', $request->only('semester_id', 'student_id'))
             ->with('success', 'Đã chốt học phí. Sinh viên có thể xem phiếu trên trang học phí.');

@@ -27,7 +27,7 @@ class RbacService
         'schedules.request' => 'Gửi yêu cầu điều chỉnh lịch học',
         'enrollments.manage' => 'Đăng ký và hủy học phần',
         'enrollments.review' => 'Quản lý đợt đăng ký và lớp nguyện vọng',
-        'grades.edit' => 'Nhập và công bố điểm lớp học phần phụ trách',
+        'grades.edit' => 'Nhập và gửi duyệt điểm lớp học phần phụ trách',
         'grades.view' => 'Xem kết quả học tập và bảng điểm',
         'tuition.manage' => 'Cấu hình đơn giá, chốt và đối soát học phí',
         'tuition.pay' => 'Xem công nợ và gửi thanh toán học phí',

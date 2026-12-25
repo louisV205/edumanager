@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Course;
 use App\Models\CourseSection;
+use App\Models\Enrollment;
 use App\Models\Lecturer;
 use App\Models\Role;
 use App\Models\SectionSchedule;
 use App\Models\Semester;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -76,6 +78,25 @@ class AdminLopHocPhanTest extends TestCase
             'section_id' => $this->section2->id, 'day_of_week' => 4, 'day_of_week_text' => 'Thứ Tư',
             'start_period' => 4, 'end_period' => 6, 'room' => 'Phòng B105',
         ]);
+    }
+
+    public function test_capacity_uses_actual_registrations_and_rejects_invalid_fields(): void
+    {
+        $url = '/admin/lop-hoc-phan/'.$this->section2->id;
+        $data = ['capacity' => 11, 'status' => 'Sắp mở', 'schedule_text' => 'Thứ Tư · Tiết 4–6',
+            'room' => 'Phòng B105', 'lecturer_id' => $this->lecturer2->id];
+        $this->put($url, ['lecturer_id' => [$this->lecturer2->id], 'schedule_text' => [$data['schedule_text']]] + $data)
+            ->assertSessionHasErrors(['lecturer_id', 'schedule_text']);
+        foreach (range(1, 11) as $number) {
+            $user = User::factory()->create(['role' => 'sinh_vien', 'username' => 'sv'.$number]);
+            $student = Student::create(['user_id' => $user->id, 'student_code' => 'SV'.$number, 'fullname' => 'Sinh viên '.$number]);
+            $this->section2->enrollments()->create(['student_id' => $student->id, 'status' => Enrollment::REGISTERED]);
+        }
+        $this->put($url, ['capacity' => 10] + $data)->assertSessionHasErrors('capacity');
+        $this->assertSame(40, $this->section2->fresh()->capacity);
+        $this->put($url, $data)->assertSessionHasNoErrors();
+        $this->assertSame(11, $this->section2->fresh()->current_enrollment);
+        $this->assertSame(11, $this->section2->fresh()->capacity);
     }
 
     public function test_section_index_displays_real_database_data(): void

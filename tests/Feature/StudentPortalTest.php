@@ -9,6 +9,7 @@ use App\Models\Semester;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use PDOException;
 use Tests\TestCase;
@@ -149,6 +150,39 @@ class StudentPortalTest extends TestCase
         $this->get(route('sinhvien.dashboard'))->assertOk()->assertSee('2,60')->assertSee('5 / 130 tín chỉ');
     }
 
+    public function test_missing_or_inconsistent_conversion_does_not_distort_published_results(): void
+    {
+        $user = $this->student();
+        $section = CourseSection::where('section_code', 'WEB302.01')->firstOrFail();
+        $section->update(['grade_status' => CourseSection::GRADES_PUBLISHED]);
+        $grade = $user->student->grades()->where('section_id', $section->id)->firstOrFail();
+        $this->actingAs($user);
+        $cases = [
+            [8.5, 8.5, 4.0, 'A'],
+            [8, 8, 3.5, 'B+'],
+            [7, 7, 3.0, 'B'],
+            [6.5, 6.5, 2.5, 'C+'],
+            [5.5, 5.5, 2.0, 'C'],
+            [5, 5, 1.5, 'D+'],
+            [4, 4, 1.0, 'D'],
+            [3.99, 3.99, 0.0, 'F'],
+            [5.8, 3, 0.0, 'F'],
+        ];
+        foreach ($cases as [$total, $exam, $points, $letter]) {
+            $grade->update([
+                'attendance_score' => $exam === 3 ? 10 : $total,
+                'midterm_score' => $exam === 3 ? 10 : $total,
+                'final_exam_score' => $exam, 'final_score' => $total,
+                'gpa_score' => $exam === 3 ? 4 : null, 'letter_grade' => $exam === 3 ? 'A' : null,
+            ]);
+            $this->assertSame($letter, $grade->fresh()->letter_grade);
+            $view = $this->get(route('sinhvien.ketqua'))->assertOk();
+            $this->assertSame($points, $view->viewData('term')['average4']);
+            $this->assertSame($points, $view->viewData('cumulative')['average4']);
+            $this->assertSame($letter, $view->viewData('grades')->get($section->id)->letter_grade);
+        }
+    }
+
     public function test_classification_uses_the_credit_weighted_four_point_average(): void
     {
         $user = $this->student();
@@ -193,7 +227,17 @@ class StudentPortalTest extends TestCase
 
         $next = Semester::where('is_active', false)->firstOrFail();
         $retake = $web->replicate();
+        if (DB::getDriverName() === 'mysql') {
+            $retake->section_type = 'requested';
+        }
         $retake->fill(['semester_id' => $next->id, 'section_code' => 'WEB302.03'])->save();
+        if (DB::getDriverName() === 'mysql') {
+            DB::table('section_sessions')->insert([
+                'section_id' => $retake->id, 'session_no' => 1, 'room' => 'A301',
+                'updated_by' => User::where('role', 'admin')->firstOrFail()->id,
+                'starts_at' => '2027-02-01 08:00:00', 'ends_at' => '2027-02-01 10:00:00',
+            ]);
+        }
         $student->enrollments()->create(['section_id' => $retake->id, 'status' => Enrollment::REGISTERED]);
 
         $this->actingAs($user);

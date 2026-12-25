@@ -218,7 +218,7 @@
 
         <section class="kpi-row" aria-label="Tổng quan học tập">
           <div class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">Điểm trung bình tích lũy</span><span class="kpi-icon blue">◉</span></div>
+            <div class="kpi-top"><span class="kpi-label">Điểm trung bình tích lũy · CPA</span><span class="kpi-icon blue">◉</span></div>
             <div class="kpi-value">{{ $cumulative['average4'] === null ? "—" : number_format($cumulative['average4'], 2, ',', '') }}<span class="kpi-unit"> / 4.0</span></div>
             <div class="kpi-foot">Theo điểm đã công bố</div>
           </div>

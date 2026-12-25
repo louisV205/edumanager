@@ -14,7 +14,9 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use PDOException;
 use Tests\TestCase;
 
 class LecturerFlowTest extends TestCase
@@ -221,9 +223,11 @@ class LecturerFlowTest extends TestCase
         $this->assertSame('Đã hoàn tất', $this->mySection->fresh()->grade_status);
         $this->actingAs($this->student->user)->get('/sinhvien/ket-qua')->assertSee('Chưa công bố');
 
-        $this->actingAs($this->lecturerUser)->post($url, [
-            'section_code' => 'WEB302.01', 'action' => 'publish',
-        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->lecturerUser)->post($url, ['section_code' => 'WEB302.01', 'action' => 'publish'])->assertSessionHasErrors('action');
+        $this->submitAndApprove();
+        $this->post($this->reviewUrl(), $this->decision('publish'))->assertSessionHasNoErrors();
+        $this->post($this->reviewUrl(), $this->decision('publish'))->assertSessionHasErrors('grades');
+        $this->actingAs($this->lecturerUser);
         $this->assertDatabaseHas('grades', [
             'student_id' => $this->student->id, 'final_score' => 5.8, 'letter_grade' => 'F',
             'status' => 'Học lại', 'is_locked' => true,
@@ -301,7 +305,9 @@ class LecturerFlowTest extends TestCase
         $this->post($url, $class + ['action' => 'finish', 'grades' => $rows])->assertSessionHasErrors('grades');
         $this->assertDatabaseCount('grades', 10);
         $this->post($url, $class + ['action' => 'finish', 'grades' => [$studentIds[10] => $score]])->assertSessionHasNoErrors();
-        $this->post($url, $class + ['action' => 'publish'])->assertSessionHasNoErrors();
+        $this->submitAndApprove();
+        $this->post($this->reviewUrl(), $this->decision('publish'))->assertSessionHasNoErrors();
+        $this->actingAs($this->lecturerUser);
         $this->assertSame(11, $this->mySection->grades()->where('is_locked', true)->where('status', 'Đạt')->count());
         $this->get('/giang-vien/lop-hoc-phan?status='.urlencode('Đã công bố'))->assertOk()->assertSee('11 / 11 SV');
     }
@@ -366,5 +372,90 @@ class LecturerFlowTest extends TestCase
         $this->assertStringContainsString('Nguyễn An', $content);
         $this->assertStringContainsString('8.30', $content);
         $this->assertStringContainsString('B+', $content);
+    }
+
+    public function test_grade_history_failure_rolls_back_all_students_and_allows_retry(): void
+    {
+        $account = User::factory()->create(['username' => 'sv.retry', 'role' => 'sinh_vien']);
+        $other = Student::create(['user_id' => $account->id, 'student_code' => 'QA02', 'fullname' => 'Sinh viên QA']);
+        $this->mySection->enrollments()->create(['student_id' => $other->id, 'status' => Enrollment::REGISTERED]);
+
+        $url = route('giangvien.nhapdiem.store');
+        $page = route('giangvien.nhapdiem', ['section' => 'WEB302.01']);
+        $rows = array_fill_keys([$this->student->id, $other->id], ['attendance' => 8, 'midterm' => 8, 'final_exam' => 8]);
+        $finish = ['section_code' => 'WEB302.01', 'action' => 'finish', 'grades' => $rows];
+        $fail = true;
+        DB::connection()->beforeExecuting(static function (string $sql) use (&$fail): void {
+            if ($fail && str_starts_with($sql, 'insert into') && str_contains($sql, 'grade_versions')) {
+                $fail = false;
+                throw new PDOException('Simulated snapshot failure');
+            }
+        });
+
+        $this->actingAs($this->lecturerUser)->from($page)->post($url, $finish)
+            ->assertRedirect($page)->assertSessionHasErrors('grades')->assertSessionMissing('success')
+            ->assertSessionHasInput('grades', $rows);
+        $this->assertDatabaseCount('grades', 0);
+        $this->assertDatabaseCount('grade_versions', 0);
+        $this->assertSame($this->mySection->grade_status, $this->mySection->fresh()->grade_status);
+        $this->withCookie(config('session.cookie'), session()->getId())->get($page)->assertSee('Không thể lưu bảng điểm')->assertDontSee('Simulated snapshot failure');
+        $this->post($url, $finish)->assertSessionHasNoErrors();
+        $this->get($page)->assertOk();
+
+        $this->submitAndApprove();
+        $page = '/admin/duyet-diem';
+        $fail = true;
+        $this->from($page)->post($this->reviewUrl(), $this->decision('publish'))->assertRedirect($page)->assertSessionHasErrors('grades')->assertSessionMissing('success');
+        $this->assertSame('Đã duyệt', $this->mySection->fresh()->grade_status);
+        $this->assertSame(2, $this->mySection->grades()->where('is_locked', false)->where('final_score', 8)->count());
+        $this->assertDatabaseCount('grade_versions', 3);
+        $this->withCookie(config('session.cookie'), session()->getId())->get($page)->assertSee('Không thể công bố điểm');
+        $this->post($this->reviewUrl(), $this->decision('publish'))->assertSessionHasNoErrors();
+        $this->assertSame(2, $this->mySection->grades()->where('is_locked', true)->count());
+        $this->assertDatabaseCount('grade_versions', 4);
+    }
+
+    private function reviewUrl(): string
+    {
+        return '/admin/duyet-diem/'.$this->mySection->id;
+    }
+
+    private function decision(string $action): array
+    {
+        return ['action' => $action, 'version' => DB::table('grade_versions')->where('section_id', $this->mySection->id)->max('id')];
+    }
+
+    private function submitAndApprove(): void
+    {
+        $this->actingAs($this->lecturerUser)->post(route('giangvien.nhapdiem.store'), ['section_code' => 'WEB302.01', 'action' => 'submit'])->assertSessionHasNoErrors();
+        $this->assertSame('Chờ duyệt', $this->mySection->fresh()->grade_status);
+        $admin = User::factory()->create(['username' => 'reviewer', 'role' => 'admin', 'is_active' => true]);
+        $this->actingAs($admin);
+        $this->get('/admin/duyet-diem')->assertOk()->assertSee('WEB302.01');
+        $this->post($this->reviewUrl(), $this->decision('approve'))->assertSessionHasNoErrors();
+        $this->assertSame('Đã duyệt', $this->mySection->fresh()->grade_status);
+        $this->actingAs($this->student->user)->get('/sinhvien/ket-qua')->assertSee('Chưa công bố');
+        $this->actingAs($admin);
+    }
+
+    public function test_rejection_requires_reason_and_stale_approval_is_blocked(): void
+    {
+        $url = route('giangvien.nhapdiem.store');
+        $data = ['section_code' => 'WEB302.01'];
+        $finish = $data + ['action' => 'finish', 'grades' => [$this->student->id => ['attendance' => 8, 'midterm' => 8, 'final_exam' => 8]]];
+        $this->actingAs($this->lecturerUser)->post($url, $finish)->assertSessionHasNoErrors();
+        $this->post($url, $data + ['action' => 'submit'])->assertSessionHasNoErrors();
+        $this->post($url, $finish)->assertSessionHasErrors('grades');
+        $old = $this->decision('approve');
+        $this->post($this->reviewUrl(), $old)->assertForbidden();
+        $admin = User::factory()->create(['username' => 'reviewer', 'role' => 'admin', 'is_active' => true]);
+        $this->actingAs($admin)->post($this->reviewUrl(), $this->decision('publish'))->assertSessionHasErrors('grades');
+        $this->post($this->reviewUrl(), $this->decision('reject'))->assertSessionHasErrors('reason');
+        $this->post($this->reviewUrl(), $this->decision('reject') + ['reason' => 'Kiểm tra điểm thi'])->assertSessionHasNoErrors();
+        $this->actingAs($this->lecturerUser)->get('/giang-vien/nhap-diem?section=WEB302.01')->assertSee('Kiểm tra điểm thi');
+        $this->post($url, $finish)->assertSessionHasNoErrors();
+        $this->post($url, $data + ['action' => 'submit'])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post($this->reviewUrl(), $old)->assertSessionHasErrors('grades');
+        $this->assertSame('Chờ duyệt', $this->mySection->fresh()->grade_status);
     }
 }

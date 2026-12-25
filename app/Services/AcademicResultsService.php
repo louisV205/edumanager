@@ -30,7 +30,7 @@ class AcademicResultsService
             ->with('course')->get(['course_sections.*']);
 
         $published = $history->where('grade_status', CourseSection::GRADES_PUBLISHED);
-        $grades = $student->grades()->complete()->whereNotNull('gpa_score')
+        $grades = $student->grades()->complete()
             ->whereIn('section_id', $published->modelKeys())->get()->toBase()->keyBy('section_id');
 
         $registered = $history->where('semester_id', $semester?->id)->values();

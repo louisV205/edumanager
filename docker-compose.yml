@@ -1,50 +1,78 @@
+name: edumanager-demo
+
+x-app: &app
+  image: edumanager-demo:local
+  build: .
+  environment:
+    APP_NAME: EduManager
+    APP_ENV: demo
+    APP_DEBUG: "false"
+    APP_URL: http://localhost:8001
+    APP_TIMEZONE: Asia/Ho_Chi_Minh
+    APP_KEY: ${DOCKER_APP_KEY:?Generate DOCKER_APP_KEY in .env}
+    DB_CONNECTION: mysql
+    DB_HOST: db
+    DB_PORT: 3306
+    DB_DATABASE: edumanager_db_final
+    DB_USERNAME: edumanager
+    DB_PASSWORD: ${DOCKER_DB_PASSWORD:?Generate DOCKER_DB_PASSWORD in .env}
+    SESSION_COOKIE: edumanager_demo_session
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    MAIL_MAILER: smtp
+    MAIL_SCHEME: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+    MAIL_FROM_ADDRESS: demo@edumanager.test
+    MAIL_FROM_NAME: EduManager
+    LOG_CHANNEL: stderr
+  depends_on:
+    db:
+      condition: service_healthy
+    mailpit:
+      condition: service_started
+
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: edumanager-app
+    <<: *app
     ports:
-      - "8000:80"
-    environment:
-      APP_NAME: EduManager
-      APP_ENV: local
-      APP_KEY: base64:vJ59CdDPFyWHsjMm9a8Vsk6CkcMPx7P5PkKjB4tMEDQ=
-      APP_DEBUG: "true"
-      APP_URL: http://localhost:8000
-      DB_CONNECTION: mysql
-      DB_HOST: db
-      DB_PORT: 3306
-      DB_DATABASE: edumanager_db
-      DB_USERNAME: root
-      DB_PASSWORD: root
-      SESSION_DRIVER: database
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
-    depends_on:
-      db:
-        condition: service_healthy
-    volumes:
-      - .:/var/www/html
-      - /var/www/html/vendor
-      - /var/www/html/storage/framework/views
+      - "127.0.0.1:8001:80"
+
+  worker:
+    <<: *app
+    user: www-data
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--no-interaction"]
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
 
   db:
     image: mysql:8.0
-    container_name: edumanager-db
+    command: ["--default-time-zone=+07:00"]
     environment:
-      MYSQL_DATABASE: edumanager_db
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: edumanager_db_final
+      MYSQL_USER: edumanager
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:?Generate DOCKER_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:?Generate DOCKER_DB_ROOT_PASSWORD in .env}
     ports:
-      - "3308:3306"
+      - "127.0.0.1:3308:3306"
     volumes:
-      - db_data:/var/lib/mysql
-      - ./database/edumanager_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - demo_mysql:/var/lib/mysql
+      - type: bind
+        source: ./database/edumanager_db_Final.sql
+        target: /docker-entrypoint-initdb.d/init.sql
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u$$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1 FROM v_tuition_balances LIMIT 1'"]
+      start_period: 45s
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 24
 
 volumes:
-  db_data:
+  demo_mysql:

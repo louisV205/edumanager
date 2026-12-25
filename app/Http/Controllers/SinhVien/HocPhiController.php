@@ -7,6 +7,7 @@ use App\Services\HocPhiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use PDOException;
 
 class HocPhiController extends Controller
 {
@@ -34,7 +35,11 @@ class HocPhiController extends Controller
             'amount.*' => 'Nhập số tiền nguyên dương bằng đồng.',
             'bank_reference.*' => 'Mã giao dịch gồm 3–100 ký tự chữ, số, dấu chấm, gạch ngang, gạch dưới hoặc dấu gạch chéo.',
         ]);
-        $fees->reportTransfer($invoice, $student->id, $values['amount'], strtoupper($values['bank_reference']));
+        try {
+            $fees->reportTransfer($invoice, $student->id, $values['amount'], strtoupper($values['bank_reference']));
+        } catch (PDOException $error) {
+            $this->writeFailed($error, 'transfer', 'Không thể gửi thông tin chuyển khoản.');
+        }
 
         return back()->with('success', 'Đã gửi thông tin chuyển khoản. Số dư sẽ cập nhật sau khi nhà trường xác nhận.');
     }
