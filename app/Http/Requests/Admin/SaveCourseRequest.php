@@ -34,7 +34,7 @@ class SaveCourseRequest extends FormRequest
         return [
             '*.required' => 'Vui lòng nhập :attribute.',
             '*.string' => ':attribute phải là văn bản.',
-            '*.max' => ':attribute vượt quá độ dài cho phép.',
+            '*.max' => ':Attribute tối đa :max ký tự.',
             'course_code.alpha_dash' => 'Mã môn chỉ dùng chữ không dấu, số, dấu gạch ngang hoặc gạch dưới.',
             'credits.integer' => 'Số tín chỉ phải là số nguyên.',
             'credits.between' => 'Số tín chỉ phải từ 1 đến 30.',

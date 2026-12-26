@@ -9,6 +9,138 @@ document.addEventListener('click', (event) => {
     }
 });
 
+const pageErrors = JSON.parse(document.currentScript.dataset.errors || '{}');
+let errorId = 0;
+
+function clearFieldError(control) {
+    if (!control.dataset.errorId) return;
+    document.getElementById(control.dataset.errorId)?.remove();
+    const descriptions = (control.getAttribute('aria-describedby') || '').split(' ')
+        .filter(id => id !== control.dataset.errorId);
+    if (descriptions.length) control.setAttribute('aria-describedby', descriptions.join(' '));
+    else control.removeAttribute('aria-describedby');
+    control.removeAttribute('aria-invalid');
+    delete control.dataset.errorId;
+}
+
+function markField(control, message) {
+    clearFieldError(control);
+    const hint = document.createElement('small');
+    hint.id = 'admin-error-' + (++errorId);
+    hint.className = 'admin-field-error';
+    hint.textContent = message;
+    control.dataset.errorId = hint.id;
+    control.setAttribute('aria-invalid', 'true');
+    control.setAttribute('aria-describedby', [control.getAttribute('aria-describedby'), hint.id].filter(Boolean).join(' '));
+    (control.type === 'checkbox' ? control.closest('label') || control : control).after(hint);
+}
+
+function showFieldErrors(root, errors) {
+    const names = {
+        course_code: 'code', course_name: 'name', course_type: 'unit', username: 'code',
+        is_active: 'status', period_name: 'name', semester_id: 'term',
+        start_date: 'start', end_date: 'end', min_credits: 'minCredits', max_credits: 'maxCredits',
+        schedule: 'schedule_text',
+    };
+    const controls = [...root.querySelectorAll('input,select,textarea')].filter(control =>
+        control.type !== 'hidden' && !control.disabled && control.getClientRects().length && control.form?.method !== 'dialog');
+    for (const [key, messages] of Object.entries(errors)) {
+        let field = names[key];
+        if (key === 'schedule' && messages[0].startsWith('Phòng')) field = 'room';
+        if (['schedule', 'lich_hoc'].includes(key) && messages[0].startsWith('Giảng viên')) field = 'lecturer_id';
+        const control = controls.find(c => c.name === key) || controls.find(c => c.name === field)
+            || (key === 'published_at' && root.querySelector('#scheduleDateTimeInput'));
+        if (control) markField(control, messages[0]);
+    }
+    const first = controls.find(c => c.dataset.errorId);
+    first?.focus();
+    return first;
+}
+
+document.addEventListener('input', event => {
+    const field = event.target;
+    if (!field.dataset.errorId) return;
+    clearFieldError(field);
+    const form = field.form;
+    if (form && !form.querySelector('[data-error-id]')) {
+        form.querySelector('[data-validation-summary]')?.remove();
+        const error = form.querySelector('[data-form-error]');
+        if (error) error.hidden = true;
+    }
+});
+document.addEventListener('formdata', event => {
+    if (!event.target.matches('.admin-modal-overlay form[method="post"], .notice-light-overlay form[method="post"]')) return;
+    const query = new URLSearchParams(location.search);
+    for (const key of ['q', 'semester_id', 'status', 'scope', 'page']) {
+        if (query.get(key)) event.formData.set('_filters[' + key + ']', query.get(key));
+    }
+});
+document.addEventListener('close', event => {
+    if (event.target.matches('dialog')) event.target.querySelectorAll('[data-error-id]').forEach(clearFieldError);
+}, true);
+document.addEventListener('invalid', event => {
+    const field = event.target;
+    const v = field.validity;
+    if (!v || !field.closest('form, .notice-light-overlay')) return;
+    const label = field.labels?.[0]?.firstChild?.textContent.trim().replace(/\s*\*$/, '') || 'Trường này';
+    let message = 'Hãy kiểm tra lại ' + label.toLowerCase() + '.';
+    if (v.valueMissing) message = (field.tagName === 'SELECT' ? 'Hãy chọn ' : 'Hãy nhập ') + label.toLowerCase() + '.';
+    else if (field.type === 'email') message = 'Nhập email hợp lệ, ví dụ ten@truong.edu.vn.';
+    else if (v.tooShort) message = label + ' cần ít nhất ' + field.minLength + ' ký tự.';
+    else if (field.type === 'number') message = label + ' phải là số nguyên' +
+        (field.min && field.max ? ' từ ' + field.min + ' đến ' + field.max : field.min ? ' từ ' + field.min + ' trở lên' : '') + '.';
+    else if (v.rangeUnderflow) message = label + ' phải từ ' + field.min.replace('T', ' ') + ' trở đi.';
+    else if (field.name === 'academic_year') message = 'Nhập năm học theo mẫu 2026-2027.';
+    markField(field, message);
+}, true);
+
+const overlays = '.admin-modal-overlay, .notice-light-overlay';
+for (const modal of document.querySelectorAll(overlays)) {
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', modal.querySelector('h2,h3')?.textContent.trim() || 'Thao tác');
+    let previousFocus;
+    const focusable = () => [...modal.querySelectorAll('input, select, textarea, button, a[href]')]
+        .filter(c => !c.disabled && c.getClientRects().length);
+    const onToggle = () => {
+        if (modal.classList.contains('open')) {
+            previousFocus = document.activeElement;
+            const fields = focusable();
+            (fields.find(c => c.matches('input, select, textarea') && !c.readOnly) || fields[0])?.focus();
+        } else {
+            modal.querySelectorAll('[data-error-id]').forEach(clearFieldError);
+            modal.querySelectorAll('[data-validation-summary]').forEach(el => el.remove());
+            if (!document.querySelector('.admin-modal-overlay.open, .notice-light-overlay.open')) previousFocus?.focus();
+        }
+    };
+    if (modal.classList.contains('open')) onToggle();
+    new MutationObserver(onToggle).observe(modal, {attributes: true, attributeFilter: ['class']});
+    modal.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            modal.querySelector('button')?.click();
+        }
+        if (event.key !== 'Tab') return;
+        const fields = focusable();
+        if (event.target === (event.shiftKey ? fields[0] : fields.at(-1))) {
+            event.preventDefault();
+            (event.shiftKey ? fields.at(-1) : fields[0])?.focus();
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (!Object.keys(pageErrors).length) return;
+    const rate = document.querySelector('#hp-rate');
+    if (rate && (pageErrors.academic_year || pageErrors.price_per_credit)) rate.showModal();
+    const active = document.querySelector('dialog[open], .admin-modal-overlay.open, .notice-light-overlay.open');
+    const root = active || document.querySelector('main');
+    if (root && showFieldErrors(root, pageErrors)) {
+        const summary = root.querySelector('[data-validation-summary]');
+        if (summary) summary.textContent = 'Chưa lưu được. Hãy sửa các ô được đánh dấu bên dưới.';
+    }
+});
+
 const preview = window.eduAdminPreview;
 if (preview) {
     const { screen, catalog, usersApi, profilesApi, coursesApi, periodsApi, periodDefaults } = preview;
@@ -151,7 +283,9 @@ if (preview) {
                 429: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.',
                 500: 'Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại.',
             };
-            throw new Error(validation || messages[response.status] || result.message || 'Không thể xử lý yêu cầu.');
+            const error = new Error(validation || messages[response.status] || result.message || 'Không thể xử lý yêu cầu.');
+            error.fields = result.errors;
+            throw error;
         }
         return result;
     }
@@ -376,6 +510,7 @@ if (preview) {
     });
 
     function showEditor(row = null, role = '') {
+        editor.querySelectorAll('[data-error-id]').forEach(clearFieldError);
         selected = row;
         isEditing = row !== null;
         editor.reset();
@@ -477,6 +612,8 @@ if (preview) {
 
     editor.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (find('[data-save]').disabled) return;
+        editor.querySelectorAll('[data-error-id]').forEach(clearFieldError);
         const form = new FormData(editor);
         const button = find('[data-save]');
         const errorLabel = find('[data-form-error]');
@@ -505,15 +642,20 @@ if (preview) {
             }
             const path = isEditing ? recordPath(selected) : (profilesApi ? '/' + editor.dataset.kind : '');
             const response = await requestCatalog(isEditing ? 'PATCH' : 'POST', path, payload);
-            if (roleFilter) roleFilter.value = profilesApi ? response.data.role : form.get('role');
-            find('[data-filter="status"]').value = '';
-            find('[data-search]').value = '';
+            if (!isEditing) {
+                if (roleFilter) roleFilter.value = profilesApi ? response.data.role : form.get('role');
+                find('[data-filter="status"]').value = '';
+                find('[data-search]').value = '';
+                if (periodsApi) find('[data-filter="term"]').value = form.get('term');
+                page = 1;
+            }
             editor.reset();
             feedback(response.message);
-            await refilter();
+            await refreshPage();
             find('#record-dialog').close();
         } catch (error) {
-            errorLabel.textContent = error.message;
+            const marked = error.fields && showFieldErrors(editor, error.fields);
+            errorLabel.textContent = marked ? 'Chưa lưu được. Hãy sửa các ô được đánh dấu.' : error.message;
             errorLabel.hidden = false;
         } finally {
             button.disabled = false;

@@ -56,7 +56,14 @@ class LopHocPhanController extends Controller
 
         $paginator = $query->paginate(10)->withQueryString();
 
-        $mapSection = function (CourseSection $sec): array {
+        if ($paginator->currentPage() > $paginator->lastPage()) {
+            return redirect()->to($paginator->url($paginator->lastPage()));
+        }
+        $planned = LichHocService::available()
+            ? DB::table('section_sessions')->whereIn('section_id', $paginator->getCollection()->modelKeys())
+                ->distinct()->pluck('section_id')->flip()
+            : collect();
+        $mapSection = function (CourseSection $sec) use ($planned): array {
             $firstSchedule = $sec->schedules->first();
             $scheduleText = $firstSchedule
                 ? ($firstSchedule->day_of_week_text.' · Tiết '.$firstSchedule->start_period.'–'.$firstSchedule->end_period)
@@ -70,6 +77,7 @@ class LopHocPhanController extends Controller
             return [
                 'id' => $sec->id,
                 'section_code' => $sec->section_code,
+                'requested' => $sec->section_type === 'requested',
                 'course_id' => $sec->course_id,
                 'course_code' => $sec->course->course_code ?? '',
                 'course_name' => $sec->course->course_name ?? 'Học phần',
@@ -79,6 +87,9 @@ class LopHocPhanController extends Controller
                 'lecturer_id' => $sec->lecturer_id,
                 'lecturer_name' => $sec->lecturer->fullname ?? 'Chưa phân công',
                 'schedule_text' => $scheduleText,
+                'calendar_url' => $planned->has($sec->id) ? route('admin.lichhoc', [
+                    'semester_id' => $sec->semester_id, 'section_id' => $sec->id, 'view' => 'term',
+                ]) : null,
                 'room' => $room,
                 'current_enrollment' => $sec->occupied_count,
                 'capacity' => $sec->capacity,
@@ -137,14 +148,7 @@ class LopHocPhanController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'section_code' => ['required', 'string', 'max:30', Rule::unique('course_sections')],
-            'course_id' => 'required|integer|exists:courses,id',
-            'semester_id' => 'required|integer|exists:semesters,id',
-        ]);
-        $data['section_code'] = strtoupper(trim($data['section_code']));
-
-        return $this->save($request, new CourseSection($data + ['grade_status' => 'Chưa nhập']));
+        return $this->save($request, new CourseSection(['grade_status' => 'Chưa nhập']));
     }
 
     public function update(Request $request, int $id): RedirectResponse
@@ -160,23 +164,46 @@ class LopHocPhanController extends Controller
     private function save(Request $request, CourseSection $section, bool $assignOnly = false): RedirectResponse
     {
         $slots = $this->timeSlots();
+        $hasCalendar = $section->exists && LichHocService::available()
+            && DB::table('section_sessions')->where('section_id', $section->id)->exists();
         $rules = [
             'lecturer_id' => [$assignOnly ? 'required' : 'nullable', 'integer', 'exists:lecturers,id'],
-            'schedule_text' => ['required', 'string', Rule::in(array_keys($slots))],
-            'room' => 'required|string|max:50',
+            'schedule_text' => $hasCalendar ? ['sometimes', 'required', 'string'] : ['required', 'string', Rule::in(array_keys($slots))],
+            'room' => [$hasCalendar ? 'sometimes' : 'required', 'string', 'max:50'],
         ];
+        if (! $section->exists) {
+            if (is_string($request->input('section_code'))) {
+                $request->merge(['section_code' => strtoupper(trim($request->input('section_code')))]);
+            }
+            $rules += [
+                'section_code' => ['required', 'string', 'max:30', Rule::unique('course_sections')],
+                'course_id' => 'required|integer|exists:courses,id',
+                'semester_id' => 'required|integer|exists:semesters,id',
+            ];
+        }
         if (! $assignOnly) {
-            $rules['capacity'] = 'required|integer|min:10|max:200';
+            $rules['capacity'] = $section->section_type === 'requested'
+                ? 'required|integer|min:1|max:10000' : 'required|integer|min:10|max:200';
             $rules['status'] = 'required|in:Đang mở,Sắp mở,Đã kết thúc';
         }
         $data = $request->validate($rules, [
+            'section_code.required' => 'Hãy nhập mã lớp.',
+            'section_code.max' => 'Mã lớp chỉ được dài tối đa 30 ký tự.',
+            'section_code.unique' => 'Mã lớp đã tồn tại. Hãy chọn mã khác.',
+            'course_id.*' => 'Hãy chọn môn học trong danh sách.',
+            'semester_id.*' => 'Hãy chọn học kỳ trong danh sách.',
+            'status.*' => 'Hãy chọn trạng thái lớp hợp lệ.',
+            'room.*' => 'Hãy chọn phòng học, tối đa 50 ký tự.',
             'lecturer_id.*' => 'Vui lòng chọn giảng viên hợp lệ.',
             'schedule_text.*' => 'Vui lòng chọn lịch học hợp lệ.',
-            'capacity.*' => 'Sĩ số tối đa phải là số nguyên từ 10 đến 200.',
+            'capacity.*' => $section->section_type === 'requested'
+                ? 'Sĩ số tối đa phải là số nguyên từ 1 đến 10.000.' : 'Sĩ số tối đa phải là số nguyên từ 10 đến 200.',
         ]);
-        $slot = $slots[$data['schedule_text']] + ['room' => trim($data['room'])];
+        if (! $section->exists) {
+            $section->fill(collect($data)->only(['section_code', 'course_id', 'semester_id'])->all());
+        }
 
-        DB::transaction(function () use ($request, $section, $slot, $data) {
+        $save = fn () => DB::transaction(function () use ($request, $section, $slots, $data) {
             $semester = Semester::lockForUpdate()->findOrFail($section->semester_id);
             if ($section->exists) {
                 $section = CourseSection::lockForUpdate()->findOrFail($section->id);
@@ -192,17 +219,23 @@ class LopHocPhanController extends Controller
             if ($section->status === 'Đang mở' && ($semester->status === 'Đã kết thúc' || $section->course->status !== Course::ACTIVE)) {
                 throw ValidationException::withMessages(['status' => 'Không mở lớp cho học kỳ đã kết thúc hoặc môn ngừng sử dụng.']);
             }
-            if ($section->lecturer_id && $section->lecturer->status !== 'Đang công tác') {
+            if ($section->isDirty('lecturer_id') && $section->lecturer_id && $section->lecturer->status !== 'Đang công tác') {
                 throw ValidationException::withMessages(['lecturer_id' => 'Hãy chọn giảng viên đang công tác.']);
             }
 
             $planned = $section->exists && LichHocService::available() && DB::table('section_sessions')->where('section_id', $section->id)->exists();
             if ($planned) {
                 $current = $section->schedules()->first();
-                if (! $current || $current->room !== $slot['room'] || $current->day_of_week != $slot['day_of_week'] || substr($current->start_time, 0, 5) !== substr($slot['start_time'], 0, 5)) {
-                    throw ValidationException::withMessages(['schedule' => 'Lớp đã có lịch theo ngày. Hãy điều chỉnh buổi tại Quản lý lịch học.']);
+                $label = $current ? $current->day_of_week_text.' · Tiết '.$current->start_period.'–'.$current->end_period : '';
+                if ((isset($data['room']) && $data['room'] !== $current?->room)
+                    || (isset($data['schedule_text']) && mb_strtolower($data['schedule_text']) !== mb_strtolower($label))) {
+                    throw ValidationException::withMessages(['schedule' => 'Lớp đã có lịch theo ngày. Hãy đổi buổi hoặc phòng tại Quản lý lịch học.']);
                 }
             } else {
+                if (! isset($data['schedule_text'], $slots[$data['schedule_text']], $data['room'])) {
+                    throw ValidationException::withMessages(['schedule_text' => 'Lịch học đã thay đổi. Hãy tải lại lớp và chọn lịch học.']);
+                }
+                $slot = $slots[$data['schedule_text']] + ['room' => $data['room']];
                 $this->checkSchedule($section, $slot);
             }
             $section->save();
@@ -212,7 +245,13 @@ class LopHocPhanController extends Controller
             AdminActivity::record($request->user(), $request->route()->getName(), $section);
         }, 3);
 
-        return redirect()->route('admin.lophocphan')->with('success', 'Đã lưu lớp '.$section->section_code.'.');
+        if (LichHocService::available()) {
+            LichHocService::save($save);
+        } else {
+            $save();
+        }
+
+        return redirect()->route('admin.lophocphan', $this->listFilters())->with('success', 'Đã lưu lớp '.$section->section_code.'.');
     }
 
     private function checkSchedule(CourseSection $section, array $slot): void
@@ -248,15 +287,37 @@ class LopHocPhanController extends Controller
     {
         DB::transaction(function () use ($request, $id) {
             $section = CourseSection::lockForUpdate()->findOrFail($id);
-            if ((LichHocService::available() && DB::table('section_sessions')->where('section_id', $id)->exists()) || $section->enrollments()->exists() || $section->grades()->exists()
-                || DB::table('attendance_records')->where('section_id', $id)->exists()) {
-                throw ValidationException::withMessages(['delete' => 'Lớp có lịch sử học vụ. Hãy chuyển trạng thái sang Đã kết thúc.']);
+            $links = [
+                'enrollments' => 'lịch sử đăng ký (kể cả lượt đã hủy)',
+                'grades' => 'điểm',
+                'grade_versions' => 'lịch sử nhập điểm',
+                'attendance_records' => 'điểm danh',
+                'notifications' => 'thông báo liên kết',
+            ];
+            if (LichHocService::available()) {
+                $links['study_requests'] = 'nguyện vọng liên kết';
             }
+            $reasons = [];
+            foreach ($links as $table => $label) {
+                if (DB::table($table)->where('section_id', $id)->exists()) {
+                    $reasons[] = $label;
+                }
+            }
+            if ($reasons) {
+                throw ValidationException::withMessages(['delete' => "Không thể xóa lớp {$section->section_code} vì có ".implode(', ', $reasons).'. Lớp và lịch được giữ nguyên.']);
+            }
+            if (LichHocService::available()) {
+                $sessions = DB::table('section_sessions')->where('section_id', $id);
+                DB::table('session_changes')->whereIn('session_id', (clone $sessions)->select('id'))->delete();
+                $sessions->delete();
+                DB::table('schedule_change_requests')->where('section_id', $id)->delete();
+            }
+            $section->schedules()->delete();
             $section->delete();
             AdminActivity::record($request->user(), 'admin.lophocphan.destroy', $section);
         });
 
-        return redirect()->route('admin.lophocphan')->with('success', 'Đã xóa lớp học phần.');
+        return redirect()->route('admin.lophocphan', $this->listFilters())->with('success', 'Đã xóa lớp học phần và lịch đi kèm.');
     }
 
     private function timeSlots(): array

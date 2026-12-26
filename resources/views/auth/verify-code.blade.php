@@ -521,15 +521,15 @@
 
         <div class="resend-row">
           <span class="resend-timer" id="resendTimerText">
-            @if(session('status'))
-              Bạn có thể gửi lại mã sau <span id="countdown">00:45</span>
+            @if($remaining)
+              Bạn có thể gửi lại mã sau <span id="countdown">00:{{ sprintf('%02d', $remaining) }}</span>
             @else
               Bạn chưa nhận được mã?
             @endif
           </span>
           <form action="{{ route('password.resend') }}" method="POST" style="display:inline;">
             @csrf
-            <button type="submit" class="resend-btn" id="resendBtn" @if(session('status')) disabled style="opacity:0.45;cursor:not-allowed;" @endif>Gửi lại mã</button>
+            <button type="submit" class="resend-btn" id="resendBtn" @if($remaining) disabled style="opacity:0.45;cursor:not-allowed;" @endif>Gửi lại mã</button>
           </form>
         </div>
 
@@ -584,7 +584,7 @@
       });
 
       // Countdown 00:45 khi vừa gửi mã mới
-      let remaining = {{ session('status') ? 45 : 0 }};
+      let remaining = {{ $remaining }};
       const countdownEl = document.getElementById('countdown');
       const timerTextEl = document.getElementById('resendTimerText');
       const resendBtn = document.getElementById('resendBtn');

@@ -25,7 +25,7 @@
     </div>
   @endif
 
-  @if($errors->any())
+  @if($errors->any() && !old('_modal'))
     <div style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 11px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;">
       ⚠ {{ $errors->first() }}
     </div>
@@ -221,7 +221,7 @@
         @csrf
         <input type="hidden" name="_modal" value="create" />
         @if($errors->any() && old('_modal') === 'create')
-          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+          <div data-validation-summary role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
             ⚠ {{ $errors->first() }}
           </div>
         @endif
@@ -352,7 +352,7 @@
         <input type="hidden" name="_subtitle" id="editSecSubHidden" />
         <input type="hidden" name="_course_term" id="editSecCourseTermHidden" />
         @if($errors->any() && old('_modal') === 'edit')
-          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+          <div data-validation-summary role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
             ⚠ {{ $errors->first() }}
           </div>
         @endif
@@ -424,7 +424,7 @@
         <input type="hidden" name="_semester_id" id="assignSecSemesterHidden" />
         <input type="hidden" name="_subtitle" id="assignSecSubHidden" />
         @if($errors->any() && old('_modal') === 'assign')
-          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+          <div data-validation-summary role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
             ⚠ {{ $errors->first() }}
           </div>
         @endif
@@ -477,7 +477,7 @@
       </div>
       <div style="font-size: 13px; font-weight: 600; color: #5b6673; margin-bottom: 14px;" id="deleteSecSubtitle"></div>
       <p style="font-size: 13px; color: #5b6673; line-height: 1.55;">
-        Lớp sẽ được gỡ khỏi danh sách mở. Hãy xác nhận trước khi tiếp tục.
+        Bạn sẽ xóa vĩnh viễn lớp, lịch học, lịch thi, yêu cầu và lịch sử đổi lịch của lớp này. Lớp có dữ liệu học vụ sẽ được giữ lại.
       </p>
 
       <form id="deleteSectionForm" method="POST">
@@ -495,6 +495,7 @@
 @push('scripts')
 <script>
   const allSectionsData = @json($allSections);
+  const listedSections = @json($sections);
   let activeSection = null;
 
   function openSecModal(id) {
@@ -553,13 +554,34 @@
   }
 
   function ensureOption(selectEl, value) {
+    selectEl.querySelectorAll('[data-current]').forEach(option => option.remove());
     if (!Array.from(selectEl.options).some(opt => opt.value === value)) {
       const opt = document.createElement('option');
+      opt.dataset.current = '1';
       opt.value = value;
       opt.textContent = value;
       selectEl.appendChild(opt);
     }
     selectEl.value = value;
+  }
+
+  function setScheduleFields(prefix, sec) {
+    const saved = listedSections.find(row => row.id === Number(sec.id)) || sec;
+    const schedule = document.getElementById(prefix + 'SecSchedule');
+    const room = document.getElementById(prefix + 'SecRoom');
+    const planned = Boolean(saved.calendar_url);
+    schedule.disabled = room.disabled = planned;
+    ensureOption(schedule, planned ? saved.schedule_text : sec.schedule_text);
+    ensureOption(room, planned ? saved.room : sec.room);
+    const form = schedule.form;
+    form.querySelector('[data-calendar-link]')?.remove();
+    if (planned) {
+      const link = document.createElement('a');
+      link.dataset.calendarLink = '1';
+      link.href = saved.calendar_url;
+      link.textContent = 'Lớp đã xếp lịch theo ngày. Đổi buổi và phòng tại Quản lý lịch học →';
+      schedule.closest('.admin-modal-field').before(link);
+    }
   }
 
   function openSectionEdit(sec) {
@@ -573,9 +595,11 @@
     document.getElementById('editSecSubtitle').textContent = sub;
     document.getElementById('editSecCourseTerm').value = courseTerm;
     document.getElementById('editSecLecturer').value = sec.lecturer_id ? String(sec.lecturer_id) : '';
-    ensureOption(document.getElementById('editSecSchedule'), sec.schedule_text);
-    ensureOption(document.getElementById('editSecRoom'), sec.room);
-    document.getElementById('editSecCapacity').value = sec.capacity;
+    setScheduleFields('edit', sec);
+    const requested = listedSections.find(row => row.id === Number(sec.id))?.requested;
+    Object.assign(document.getElementById('editSecCapacity'), {
+      min: requested ? 1 : 10, max: requested ? 10000 : 200, required: true, value: sec.capacity,
+    });
     document.getElementById('editSecStatus').value = sec.status;
     openSecModal('editSectionModal');
   }
@@ -589,8 +613,7 @@
     document.getElementById('assignSecSubHidden').value = sub;
     document.getElementById('assignSecSubtitle').textContent = sub;
     document.getElementById('assignSecLecturer').value = sec.lecturer_id ? String(sec.lecturer_id) : '';
-    ensureOption(document.getElementById('assignSecSchedule'), sec.schedule_text);
-    ensureOption(document.getElementById('assignSecRoom'), sec.room);
+    setScheduleFields('assign', sec);
     checkScheduleConflict();
     openSecModal('assignSectionModal');
   }
@@ -601,17 +624,20 @@
     const sch = document.getElementById('assignSecSchedule').value;
     const rm = document.getElementById('assignSecRoom').value;
     const box = document.getElementById('conflictCheckBox');
+    box.hidden = document.getElementById('assignSecSchedule').disabled;
+    if (box.hidden) return;
 
     const conflict = allSectionsData.find(s =>
       s.id !== activeSection.id &&
       s.semester_id === activeSection.semester_id &&
-      s.schedule_text === sch &&
-      ((lecId && String(s.lecturer_id) === String(lecId)) || s.room === rm)
+      s.schedule_text.toLowerCase() === sch.toLowerCase() &&
+      ((lecId && String(s.lecturer_id) === String(lecId)) || s.room.toLowerCase() === rm.toLowerCase())
     );
 
     if (conflict) {
       box.className = 'conflict-status-warn';
-      box.textContent = '⚠ Cảnh báo: Trùng lịch giảng viên hoặc phòng học với lớp ' + conflict.section_code + '.';
+      const problem = lecId && String(conflict.lecturer_id) === String(lecId) ? 'Giảng viên trùng lịch với lớp ' : 'Phòng đang được dùng bởi lớp ';
+      box.textContent = problem + conflict.section_code + '.';
     } else {
       box.className = 'conflict-status-ok';
       box.textContent = 'Lịch giảng viên, phòng và sinh viên sẽ được kiểm tra khi lưu.';

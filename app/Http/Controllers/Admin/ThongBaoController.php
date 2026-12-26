@@ -50,6 +50,9 @@ class ThongBaoController extends Controller
         }
 
         $paginator = $query->paginate(10)->withQueryString();
+        if ($paginator->currentPage() > $paginator->lastPage()) {
+            return redirect()->to($paginator->url($paginator->lastPage()));
+        }
 
         $notifications = $paginator->getCollection()->map(function (Notification $n) {
             $status = match (true) {
@@ -142,8 +145,14 @@ class ThongBaoController extends Controller
 
         return $request->validate([
             'title' => 'required|string|max:200',
-            'content' => 'required|string',
+            'content' => 'required|string|max:20000',
             'scope' => ['required', Rule::in($scopes)],
+        ], [
+            'title.required' => 'Hãy nhập tiêu đề thông báo.',
+            'title.max' => 'Tiêu đề tối đa 200 ký tự.',
+            'content.required' => 'Hãy nhập nội dung thông báo.',
+            'content.max' => 'Nội dung tối đa 20.000 ký tự.',
+            'scope.*' => 'Hãy chọn nhóm người nhận trong danh sách.',
         ]);
     }
 
@@ -182,7 +191,7 @@ class ThongBaoController extends Controller
             AdminActivity::record(auth()->user(), request()->route()->getName(), $notice);
         });
 
-        return redirect()->route('admin.thongbao')->with('success', $message);
+        return redirect()->route('admin.thongbao', $this->listFilters())->with('success', $message);
     }
 
     public function destroy(int $id): RedirectResponse
@@ -193,6 +202,6 @@ class ThongBaoController extends Controller
             AdminActivity::record(auth()->user(), 'admin.thongbao.destroy', $notice);
         });
 
-        return redirect()->route('admin.thongbao')->with('success', 'Đã xóa thông báo.');
+        return redirect()->route('admin.thongbao', $this->listFilters())->with('success', 'Đã xóa thông báo.');
     }
 }

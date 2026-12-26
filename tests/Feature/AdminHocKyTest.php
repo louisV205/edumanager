@@ -43,6 +43,12 @@ class AdminHocKyTest extends TestCase
         ]);
     }
 
+    public function test_an_active_semester_cannot_be_deleted_even_when_empty(): void
+    {
+        $this->delete('/admin/hoc-ky/'.$this->activeSemester->id)->assertSessionHasErrors('delete');
+        $this->assertTrue((bool) $this->activeSemester->fresh()->is_active);
+    }
+
     public function test_semester_index_displays_real_database_data(): void
     {
         $response = $this->get('/admin/hoc-ky');

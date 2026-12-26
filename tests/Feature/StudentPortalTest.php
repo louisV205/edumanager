@@ -47,6 +47,24 @@ class StudentPortalTest extends TestCase
             ->assertDontSee($this->student()->student->fullname)->assertDontSee('Tình trạng học phí');
     }
 
+    public function test_student_contact_boundaries_preserve_the_previous_values_on_error(): void
+    {
+        $student = $this->student();
+        $this->actingAs($student);
+        $url = route('sinhvien.hoso.update');
+        $contact = ['email' => $student->email, 'phone' => '0901234567', 'address' => str_repeat('Đ', 255)];
+        foreach (['123', '090AB12345'] as $phone) {
+            $this->post($url, ['phone' => $phone] + $contact)->assertSessionHasErrors('phone');
+        }
+        $this->post($url, ['address' => str_repeat('Đ', 256)] + $contact)->assertSessionHasErrors('address');
+        $this->assertSame($student->address, $student->fresh()->address);
+        $this->assertSame($student->phone, $student->fresh()->phone);
+        $this->post($url, $contact)->assertSessionHasNoErrors();
+        $this->assertSame($contact['address'], $student->fresh()->address);
+        $this->post($url, ['address' => ''] + $contact)->assertSessionHasNoErrors();
+        $this->assertNull($student->fresh()->address);
+    }
+
     public function test_student_can_update_only_own_contact_fields_with_validation(): void
     {
         $student = $this->student();

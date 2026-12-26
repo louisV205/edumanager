@@ -61,6 +61,24 @@ class AdminCoursesTest extends TestCase
         $this->assertDatabaseMissing('courses', ['course_code' => 'TEST102']);
     }
 
+    public function test_search_and_status_filter_paginate_without_losing_or_repeating_courses(): void
+    {
+        $this->seed();
+        $this->actingAs(User::where('role', 'admin')->firstOrFail());
+        foreach (range(1, 13) as $number) {
+            Course::create(['course_code' => 'QAPAGE'.$number,
+                'status' => $number <= 11 ? 'Đang sử dụng' : 'Ngừng sử dụng'] + $this->course());
+        }
+        $query = self::API.'?q=QAPAGE';
+        $this->getJson($query)->assertJsonPath('meta.total', 13);
+        $query .= '&status='.rawurlencode('Đang sử dụng');
+        $first = $this->getJson($query)->assertJsonCount(10, 'data')->assertJsonPath('meta.total', 11);
+        $next = $this->getJson($query.'&page=2')->assertJsonCount(1, 'data');
+        $this->assertNotContains($next->json('data.0.id'), array_column($first->json('data'), 'id'));
+        $this->getJson(self::API.'?q=QAMISSING')->assertJsonCount(0, 'data');
+        $this->postJson(self::API, ['course_name' => '  '] + $this->course())->assertJsonValidationErrors('course_name');
+    }
+
     public function test_routes_require_admin_and_deletion_preserves_related_data(): void
     {
         $this->seed();

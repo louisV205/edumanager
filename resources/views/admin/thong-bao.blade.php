@@ -25,7 +25,7 @@
     </div>
   @endif
 
-  @if($errors->any())
+  @if($errors->any() && !old('_modal'))
     <div style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 11px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;">
       ⚠ {{ $errors->first() }}
     </div>
@@ -288,7 +288,7 @@
         <input type="hidden" name="status" id="createNoticeStatusHidden" value="{{ old('_modal') === 'create' ? old('status', 'Đã thông báo') : 'Đã thông báo' }}" />
         <input type="hidden" name="published_at" id="createNoticePublishedAtHidden" value="{{ old('_modal') === 'create' ? old('published_at', '') : '' }}" />
         @if($errors->any() && old('_modal') === 'create')
-          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+          <div data-validation-summary role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
             ⚠ {{ $errors->first() }}
           </div>
         @endif
@@ -353,7 +353,7 @@
       <div style="font-size: 12.5px; color: #7b8794; margin-bottom: 20px;" id="scheduleNoticeSubtitle">Thông báo lịch nghỉ lễ · Toàn trường</div>
 
       @if($errors->any() && old('_modal') === 'schedule')
-        <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+        <div data-validation-summary role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
           ⚠ {{ $errors->first() }}
         </div>
       @endif
@@ -431,7 +431,7 @@
         <input type="hidden" name="_modal" value="edit" />
         <input type="hidden" name="_edit_id" id="editNoticeIdHidden" />
         @if($errors->any() && old('_modal') === 'edit')
-          <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
+          <div data-validation-summary role="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;">
             ⚠ {{ $errors->first() }}
           </div>
         @endif
@@ -648,6 +648,10 @@
 
   @if($errors->any() && old('_modal') === 'create')
     openCreateNoticeModal();
+    @if($errors->has('published_at'))
+      openScheduleFromCreate();
+      document.getElementById('scheduleDateTimeInput').value = @json(old('published_at'));
+    @endif
   @elseif($errors->any() && old('_modal') === 'edit' && old('_edit_id'))
     openNoticeEdit({
       id: @json(old('_edit_id')),

@@ -51,6 +51,12 @@ class NguyenVongController extends Controller
             'semester_id' => 'required|integer|exists:semesters,id',
             'course_id' => 'required|integer|exists:courses,id',
             'capacity' => 'required|integer|min:1|max:10000',
+        ], XepLichService::MESSAGES + [
+            'course_id.*' => 'Hãy chọn môn học trong danh sách.',
+            'semester_id.*' => 'Hãy chọn học kỳ trong danh sách.',
+            'capacity.*' => 'Sĩ số tối đa phải là số nguyên từ 1 đến 10.000.',
+            'section_code.unique' => 'Mã lớp đã tồn tại. Hãy chọn mã khác.',
+            'section_code.*' => 'Hãy nhập mã lớp, tối đa 60 ký tự.',
         ]);
         LichHocService::save(fn () => DB::transaction(function () use ($data, $request, $service) {
             $term = Semester::lockForUpdate()->findOrFail($data['semester_id']);

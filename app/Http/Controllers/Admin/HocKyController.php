@@ -39,6 +39,9 @@ class HocKyController extends Controller
         }
 
         $paginator = $query->paginate(10)->withQueryString();
+        if ($paginator->currentPage() > $paginator->lastPage()) {
+            return redirect()->to($paginator->url($paginator->lastPage()));
+        }
 
         $semesters = $paginator->getCollection()->map(function (Semester $s) {
             return [
@@ -89,6 +92,11 @@ class HocKyController extends Controller
         ], [
             'semester_code.required' => 'Vui lòng nhập mã học kỳ.',
             'semester_code.unique' => 'Mã học kỳ này đã tồn tại trong hệ thống.',
+            'semester_code.max' => 'Mã học kỳ tối đa 40 ký tự.',
+            'semester_full_name.max' => 'Tên học kỳ và năm học tối đa 120 ký tự.',
+            'start_date.date' => 'Ngày bắt đầu không hợp lệ.',
+            'end_date.date' => 'Ngày kết thúc không hợp lệ.',
+            'status.required' => 'Hãy chọn trạng thái học kỳ.',
             'semester_full_name.required' => 'Vui lòng nhập tên học kỳ / năm học.',
             'start_date.required' => 'Vui lòng chọn ngày bắt đầu.',
             'end_date.required' => 'Vui lòng chọn ngày kết thúc.',
@@ -117,7 +125,7 @@ class HocKyController extends Controller
             AdminActivity::record(auth()->user(), request()->route()->getName(), $semester);
         });
 
-        return redirect()->route('admin.hocky')
+        return redirect()->route('admin.hocky', $this->listFilters())
             ->with('success', "Đã tạo học kỳ {$code} thành công vào cơ sở dữ liệu.");
     }
 
@@ -136,6 +144,12 @@ class HocKyController extends Controller
             'status' => 'required|in:Sắp diễn ra,Đang diễn ra,Đã kết thúc',
         ], [
             'semester_code.unique' => 'Mã học kỳ đã tồn tại ở bản ghi khác.',
+            'semester_code.*' => 'Hãy nhập mã học kỳ, tối đa 40 ký tự.',
+            'semester_full_name.*' => 'Nhập tên học kỳ và năm học, tối đa 120 ký tự.',
+            'start_date.*' => 'Chọn ngày bắt đầu hợp lệ.',
+            'end_date.required' => 'Chọn ngày kết thúc.',
+            'end_date.date' => 'Ngày kết thúc không hợp lệ.',
+            'status.*' => 'Hãy chọn trạng thái học kỳ.',
             'end_date.after' => 'Ngày kết thúc phải lớn hơn ngày bắt đầu.',
         ]);
 
@@ -160,7 +174,7 @@ class HocKyController extends Controller
             AdminActivity::record(auth()->user(), request()->route()->getName(), $semester);
         });
 
-        return redirect()->route('admin.hocky')
+        return redirect()->route('admin.hocky', $this->listFilters())
             ->with('success', "Đã cập nhật học kỳ {$code}.");
     }
 
@@ -171,13 +185,17 @@ class HocKyController extends Controller
     {
         $semester = Semester::withCount(['sections', 'registrationPeriods'])->findOrFail($id);
 
+        if ($semester->is_active) {
+            throw ValidationException::withMessages(['delete' => "Không thể xóa học kỳ {$semester->semester_code} đang hoạt động."]);
+        }
+
         if ($semester->sections_count > 0) {
-            return redirect()->route('admin.hocky')
+            return redirect()->route('admin.hocky', $this->listFilters())
                 ->withErrors(['delete' => "Không thể xóa học kỳ {$semester->semester_code} vì đang có {$semester->sections_count} lớp học phần trực thuộc."]);
         }
 
         if ($semester->registration_periods_count > 0) {
-            return redirect()->route('admin.hocky')
+            return redirect()->route('admin.hocky', $this->listFilters())
                 ->withErrors(['delete' => "Không thể xóa học kỳ {$semester->semester_code} vì đã gắn với {$semester->registration_periods_count} đợt đăng ký."]);
         }
 
@@ -187,7 +205,7 @@ class HocKyController extends Controller
             AdminActivity::record(auth()->user(), 'admin.hocky.destroy', $semester);
         });
 
-        return redirect()->route('admin.hocky')
+        return redirect()->route('admin.hocky', $this->listFilters())
             ->with('success', "Đã xóa học kỳ {$code} khỏi cơ sở dữ liệu.");
     }
 

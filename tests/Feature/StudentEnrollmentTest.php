@@ -30,6 +30,24 @@ class StudentEnrollmentTest extends TestCase
         ]);
     }
 
+    public function test_registration_opens_at_start_and_closes_at_the_exact_end_time(): void
+    {
+        RegistrationPeriod::query()->update(['end_date' => '2026-11-18 18:00:00']);
+        $this->actingAs(User::whereUsername('22A10002')->firstOrFail());
+        $section = CourseSection::whereSectionCode('WEB302.01')->firstOrFail();
+        $url = route('sinhvien.dangky.store', $section);
+        foreach (['07:59:59', '08:00:00', '17:59:59', '18:00:00', '18:00:01'] as $time) {
+            $this->travelTo(Carbon::parse('2026-11-18 '.$time, 'Asia/Ho_Chi_Minh'));
+            if (in_array($time, ['08:00:00', '17:59:59'], true)) {
+                $this->postJson($url)->assertOk();
+                $this->deleteJson(route('sinhvien.dangky.destroy', $section))->assertOk();
+            } else {
+                $this->postJson($url)->assertUnprocessable();
+            }
+            $this->assertSame(1, $section->fresh()->current_enrollment);
+        }
+    }
+
     public function test_registration_and_cancellation_update_the_students_schedule_and_class_count(): void
     {
         $first = User::where('username', '22A10001')->firstOrFail();
@@ -60,9 +78,15 @@ class StudentEnrollmentTest extends TestCase
         $enrollment = $second->student->enrollments()->where('section_id', $section->id)->firstOrFail();
         $this->assertSame(Enrollment::CANCELED, $enrollment->status);
         $this->assertNotNull($enrollment->canceled_at);
+        $this->deleteJson(route('sinhvien.dangky.destroy', $section))->assertUnprocessable();
+        $this->assertSame(1, $section->fresh()->current_enrollment);
         $this->get($week)->assertOk()->assertDontSee('WEB302.01');
 
+        $this->travel(1)->minute();
         $this->postJson(route('sinhvien.dangky.store', $section))->assertOk();
+        $this->assertNotEquals($enrollment->registered_at, $enrollment->fresh()->registered_at);
+        $this->assertSame(2, $section->fresh()->current_enrollment);
+        $this->get($week)->assertOk()->assertSee('WEB302.01');
         $this->assertSame(Enrollment::REGISTERED, $enrollment->fresh()->status);
         $this->assertNull($enrollment->fresh()->canceled_at);
         $this->assertSame(1, $second->student->enrollments()->where('section_id', $section->id)->count());

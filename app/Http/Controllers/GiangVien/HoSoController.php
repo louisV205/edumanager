@@ -66,6 +66,9 @@ class HoSoController extends Controller
             'office' => 'required|string|max:100',
         ], [
             'email.required' => 'Vui lòng nhập email công tác.',
+            'email.max' => 'Email công tác tối đa 255 ký tự.',
+            'phone.max' => 'Số điện thoại tối đa 20 ký tự.',
+            'office.max' => 'Phòng làm việc tối đa 100 ký tự.',
             'email.email' => 'Định dạng email không hợp lệ.',
             'email.unique' => 'Email này đã được sử dụng bởi tài khoản khác.',
             'phone.regex' => 'Số điện thoại không đúng định dạng.',

@@ -12,7 +12,9 @@ use App\Models\Semester;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class AdminLopHocPhanTest extends TestCase
@@ -97,6 +99,44 @@ class AdminLopHocPhanTest extends TestCase
         $this->put($url, $data)->assertSessionHasNoErrors();
         $this->assertSame(11, $this->section2->fresh()->current_enrollment);
         $this->assertSame(11, $this->section2->fresh()->capacity);
+    }
+
+    public function test_create_reports_duplicate_code_and_invalid_fields_together(): void
+    {
+        $this->post('/admin/lop-hoc-phan', [
+            'section_code' => ' web302.01 ', 'capacity' => 9, 'status' => 'Lỗi',
+            'lecturer_id' => -1, 'room' => '  ', 'schedule_text' => 'Thứ Tám',
+        ])->assertSessionHasErrors(['section_code', 'capacity', 'course_id', 'semester_id',
+            'lecturer_id', 'status', 'room', 'schedule_text']);
+        $this->assertDatabaseCount('course_sections', 2);
+        $this->assertDatabaseCount('section_schedules', 2);
+    }
+
+    #[TestWith(['grades', 'điểm'])]
+    #[TestWith(['grade_versions', 'lịch sử nhập điểm'])]
+    #[TestWith(['attendance_records', 'điểm danh'])]
+    #[TestWith(['notifications', 'thông báo liên kết'])]
+    #[TestWith(['enrollments', 'lịch sử đăng ký'])]
+    public function test_finished_section_with_zero_occupancy_protects_each_link(string $table, string $reason): void
+    {
+        $this->section2->update(['status' => 'Đã kết thúc']);
+        $student = Student::create(['user_id' => User::factory()->create(['role' => 'sinh_vien', 'username' => 'QA001'])->id,
+            'student_code' => 'QA001', 'fullname' => 'Sinh viên thử']);
+        $key = ['section_id' => $this->section2->id];
+        DB::table($table)->insert($key + match ($table) {
+            'grades' => ['student_id' => $student->id, 'midterm_score' => 0],
+            'grade_versions' => ['lecturer_id' => $this->lecturer2->id, 'action' => 'save', 'scores' => '[]', 'created_at' => now()],
+            'attendance_records' => ['student_id' => $student->id, 'session_date' => '2026-10-07'],
+            'notifications' => ['title' => 'Tin lớp', 'content' => 'Thông báo'],
+            'enrollments' => ['student_id' => $student->id, 'status' => 'Đã hủy'],
+        });
+        $this->delete('/admin/lop-hoc-phan/'.$this->section2->id)->assertSessionHasErrors('delete');
+        $message = session('errors')->first('delete');
+        $this->assertStringContainsString($reason, $message);
+        $this->assertStringNotContainsString('Hãy chuyển trạng thái', $message);
+        $this->assertModelExists($this->section2);
+        $this->assertDatabaseHas($table, $key);
+        $this->assertDatabaseHas('section_schedules', $key);
     }
 
     public function test_section_index_displays_real_database_data(): void
