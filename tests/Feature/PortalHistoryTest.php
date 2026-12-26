@@ -82,6 +82,28 @@ class PortalHistoryTest extends TestCase
         $this->assertDatabaseCount('grade_versions', 3);
     }
 
+    public function test_lecturer_contact_errors_preserve_both_tables_until_corrected(): void
+    {
+        $teacher = User::whereUsername('GV00128')->firstOrFail();
+        $this->actingAs($teacher);
+        $url = '/giang-vien/ho-so/cap-nhat-lien-he';
+        $data = ['phone' => str_repeat('1', 20), 'office' => str_repeat('Đ', 100), 'email' => $teacher->email];
+        foreach (['email' => ['abc@', User::whereUsername('GV00131')->firstOrFail()->email],
+            'office' => ['', str_repeat('Đ', 101)], 'phone' => [str_repeat('1', 21)]] as $field => $values) {
+            foreach ($values as $value) {
+                $this->post($url, [$field => $value] + $data)->assertSessionHasErrors($field);
+                $this->assertSame($teacher->phone, $teacher->fresh()->phone);
+                $this->assertSame($teacher->lecturer->office, $teacher->lecturer->fresh()->office);
+            }
+        }
+        $this->post($url, $data)->assertSessionHasNoErrors();
+        $this->assertSame($data['phone'], $teacher->fresh()->phone);
+        $this->assertSame($data['office'], $teacher->lecturer->fresh()->office);
+        $this->post($url, ['email' => 'qa.g@example.test', 'phone' => '0901111222', 'office' => 'P402'])->assertSessionHasNoErrors();
+        $this->assertNull($teacher->fresh()->email_verified_at);
+        $this->assertSame('P402', $teacher->lecturer->fresh()->office);
+    }
+
     public function test_admin_contact_requires_current_password_and_cannot_change_role(): void
     {
         $user = User::whereRole('admin')->firstOrFail();

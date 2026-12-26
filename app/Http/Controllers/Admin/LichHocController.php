@@ -27,7 +27,7 @@ class LichHocController extends Controller
 
     public function generate(Request $request, XepLichService $service): RedirectResponse
     {
-        $data = $request->validate(XepLichService::PLAN_RULES + ['section_id' => 'required|integer|exists:course_sections,id']);
+        $data = $request->validate(XepLichService::PLAN_RULES + ['section_id' => 'required|integer|exists:course_sections,id'], XepLichService::MESSAGES);
         $section = LichHocService::save(fn () => DB::transaction(function () use ($request, $service, $data) {
             $section = CourseSection::lockForUpdate()->findOrFail($data['section_id']);
             $service->generate($section, $data, $request->user()->id);
@@ -43,7 +43,7 @@ class LichHocController extends Controller
     {
         $data = $request->validate(XepLichService::SLOT_RULES + [
             'section_id' => 'required|integer|exists:course_sections,id', 'reason' => 'required|string|max:500',
-        ]);
+        ], XepLichService::MESSAGES);
         $section = LichHocService::save(fn () => DB::transaction(function () use ($data, $service, $request) {
             $section = CourseSection::lockForUpdate()->findOrFail($data['section_id']);
             if (! DB::table('section_sessions')->where('section_id', $section->id)->exists()) {
@@ -68,7 +68,7 @@ class LichHocController extends Controller
             'status' => 'required|in:scheduled,paused,cancelled',
             'reason' => 'nullable|required_unless:status,scheduled|string|max:500',
             'is_provisional' => 'required|boolean',
-        ]);
+        ], XepLichService::MESSAGES);
         LichHocService::save(fn () => DB::transaction(function () use ($session, $request, $data, $service) {
             $row = DB::table('section_sessions')->where('id', $session)->lockForUpdate()->first();
             abort_unless($row, 404);

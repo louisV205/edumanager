@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 use Throwable;
 
@@ -16,7 +18,9 @@ class PasswordResetController extends Controller
 {
     public function sendResetCode(Request $request): RedirectResponse
     {
-        $input = $request->validate(['email' => ['required', 'email', 'max:255']]);
+        $input = $request->validate(['email' => ['required', 'email', 'max:255']], [
+            'email.*' => 'Hãy nhập địa chỉ email hợp lệ, tối đa 255 ký tự.',
+        ]);
 
         return $this->sendCode(strtolower(trim($input['email'])));
     }
@@ -32,7 +36,8 @@ class PasswordResetController extends Controller
     {
         session()->forget('password_reset');
         $user = User::where('email', $email)->where('is_active', true)->first();
-        if ($user) {
+        $cooldown = $this->resendKey($email);
+        if (Cache::add($cooldown, now()->timestamp + 45, 45) && $user) {
             $email = $user->email;
             $code = (string) random_int(100000, 999999);
             $token = Hash::make($code);
@@ -45,6 +50,7 @@ class PasswordResetController extends Controller
                     $message->to($email)->subject('Đặt lại mật khẩu EduManager');
                 });
             } catch (Throwable $error) {
+                Cache::forget($cooldown);
                 report($error);
                 DB::table('password_reset_tokens')->where('email', $email)->where('token', $token)->delete();
 
@@ -60,6 +66,11 @@ class PasswordResetController extends Controller
         return redirect()->route('password.verify')->with('status', $status);
     }
 
+    private function resendKey(string $email): string
+    {
+        return 'reset-resend:'.hash('sha256', strtolower($email));
+    }
+
     public function showVerifyCodeForm(): View|RedirectResponse
     {
         $email = session('password_reset.email');
@@ -69,14 +80,28 @@ class PasswordResetController extends Controller
 
         $maskedEmail = mb_substr($email, 0, 1).'•••••'.strstr($email, '@');
 
-        return view('auth.verify-code', compact('maskedEmail'));
+        $remaining = max(0, (int) Cache::get($this->resendKey($email)) - now()->timestamp);
+
+        return view('auth.verify-code', compact('maskedEmail', 'remaining'));
     }
 
     public function verifyCode(Request $request): RedirectResponse
     {
         $request->validate(['otp' => ['required', 'digits:6']], ['otp.*' => 'Nhập đủ 6 chữ số.']);
         $token = $this->currentToken();
-        if (! $token || ! Hash::check($request->input('otp'), $token)) {
+        if (! $token) {
+            return $this->expired();
+        }
+        if (! Hash::check($request->input('otp'), $token)) {
+            if (RateLimiter::hit('reset-code:'.hash('sha256', $token), 600) >= 5) {
+                $email = session('password_reset.email');
+                if (DB::table('password_reset_tokens')->where('email', $email)->where('token', $token)->delete()) {
+                    Cache::forget($this->resendKey($email));
+                }
+
+                return $this->expired();
+            }
+
             return back()->withErrors(['otp' => 'Mã xác minh không đúng hoặc đã hết hạn.']);
         }
 
@@ -140,6 +165,7 @@ class PasswordResetController extends Controller
         if (! $saved) {
             return $this->expired();
         }
+        Cache::forget($this->resendKey(session('password_reset.email')));
         $request->session()->forget('password_reset');
 
         return redirect()->route('login')->with('status', 'Đã đổi mật khẩu. Vui lòng đăng nhập lại.');

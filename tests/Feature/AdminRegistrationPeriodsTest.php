@@ -37,6 +37,20 @@ class AdminRegistrationPeriodsTest extends TestCase
         $this->assertDatabaseMissing('registration_periods', ['id' => $id]);
     }
 
+    public function test_filter_combines_both_open_labels_and_excludes_closed_periods(): void
+    {
+        $this->seed();
+        $this->actingAs(User::where('role', 'admin')->firstOrFail());
+        foreach (['ĐANG MỞ', 'Đang mở', 'Đã đóng'] as $index => $status) {
+            RegistrationPeriod::create(['status' => $status, 'period_name' => 'QAOPEN'.$index] + $this->period());
+        }
+        $url = self::API.'?q=QAOPEN&status='.rawurlencode('Đang mở');
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 2);
+        $period = RegistrationPeriod::where('period_name', 'QAOPEN1')->firstOrFail();
+        $this->patchJson(self::API.'/'.$period->id, ['period_name' => 'QAOPEN1', 'status' => 'Đã đóng'] + $this->period())->assertOk();
+        $this->getJson($url)->assertJsonPath('meta.total', 1);
+    }
+
     public function test_rejects_invalid_dates_and_keeps_an_existing_period_unchanged(): void
     {
         $this->seed();

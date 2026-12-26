@@ -370,10 +370,10 @@
           </div>
         @endif
 
-        @if($errors->has('login'))
-          <div class="alert-error">
+        @if($errors->any())
+          <div class="alert-error" role="alert">
             <span>⚠</span>
-            <span>{{ $errors->first('login') }}</span>
+            <div>@foreach($errors->all() as $message)<div>{{ $message }}</div>@endforeach</div>
           </div>
         @endif
 

@@ -98,6 +98,58 @@ class TuitionTest extends TestCase
             ->assertSessionHasErrors('hoc_phan');
     }
 
+    public function test_year_price_boundaries_and_invalid_inputs_preserve_the_rate(): void
+    {
+        $this->prepareFees();
+        $url = '/admin/hoc-phi/don-gia';
+        $input = ['academic_year' => '2026-2027', 'price_per_credit' => 1];
+        foreach (['2026/2027', '2026-2029'] as $year) {
+            $this->post($url, ['academic_year' => $year] + $input)->assertSessionHasErrors('academic_year');
+        }
+        foreach ([0, 1000000000, 1.5] as $price) {
+            $this->post($url, ['price_per_credit' => $price] + $input)->assertSessionHasErrors('price_per_credit');
+        }
+        $this->assertDatabaseHas('tuition_rates', ['price_per_credit' => 550000]);
+        foreach ([1, 999999999] as $price) {
+            $this->post($url, ['price_per_credit' => $price] + $input)->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('tuition_rates', ['price_per_credit' => $price] + $input);
+        }
+    }
+
+    public function test_invalid_transfer_fields_and_ledger_filters(): void
+    {
+        $id = $this->invoice();
+        $path = "/sinhvien/hoc-phi/{$id}/chuyen-khoan";
+        $this->actingAs($this->student);
+        foreach (['AB', '-AB', 'A B', str_repeat('A', 101)] as $reference) {
+            $this->post($path, ['amount' => 10000, 'bank_reference' => $reference])->assertSessionHasErrors('bank_reference');
+        }
+        foreach ([0, -1, 1.5, 6000001] as $amount) {
+            $this->post($path, ['amount' => $amount, 'bank_reference' => 'QA001'])->assertSessionHasErrors('amount');
+        }
+        $this->assertDatabaseCount('payments', 0);
+        $this->post($path, ['amount' => 1, 'bank_reference' => 'A/1'])->assertSessionHasNoErrors();
+        $this->post($path, ['amount' => 200000, 'bank_reference' => 'QA002'])->assertSessionHasErrors('transfer');
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('v_tuition_balances', ['balance' => 6000000]);
+        $invoiceCode = DB::table('tuition_invoices')->where('id', $id)->value('invoice_code');
+        $this->actingAs($this->admin);
+        foreach (['22A10001', $invoiceCode] as $keyword) {
+            $this->get('/admin/hoc-phi?status=pending&q='.rawurlencode($keyword))->assertOk()->assertSee('22A10001')->assertDontSee('22A10002');
+        }
+        $this->get('/admin/hoc-phi?q=QAMISSING')->assertOk()->assertDontSee('22A10001');
+        $this->get('/admin/hoc-phi')->assertOk()->assertSee('22A10001');
+    }
+
+    public function test_full_amount_and_one_hundred_character_reference_are_accepted(): void
+    {
+        $id = $this->invoice();
+        $data = ['bank_reference' => str_repeat('A', 100), 'amount' => 6000000];
+        $this->actingAs($this->student)->post("/sinhvien/hoc-phi/{$id}/chuyen-khoan", $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payments', $data + ['status' => 'pending']);
+        $this->assertDatabaseHas('v_tuition_balances', ['balance' => 6000000]);
+    }
+
     public function test_ownership_amount_and_duplicate_submission(): void
     {
         $id = $this->invoice();

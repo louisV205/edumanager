@@ -240,3 +240,32 @@ button.text-link { border: 0; padding: 0; background: none; text-align: left; }
     .preview-fields:has([data-field=start]) { grid-template-columns: 1fr; }
     .list-toolbar .search-box { min-width: 0; }
 }
+
+body :is(input, select, textarea)[aria-invalid="true"] {
+    border-color: #b42318;
+    box-shadow: 0 0 0 1px #b42318;
+    scroll-margin-block: 90px;
+}
+body .admin-field-error {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #b42318;
+    line-height: 1.5;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+}
+body [data-calendar-link] { display: block; grid-column: 1 / -1; margin-bottom: 10px; color: #174f82; line-height: 1.5; text-decoration: underline; }
+body .admin-modal-input:disabled { background: #f2f5f8; color: #46586a; opacity: 1; }
+body :is(.admin-modal-card, .preview-dialog, .notice-light-overlay > div) { max-height: 92dvh; overflow-y: auto; }
+body :is(.admin-modal-overlay, .notice-light-overlay, .preview-dialog) :focus-visible { outline: 2px solid #175e9e; outline-offset: 3px; }
+@media (min-width: 601px) {
+    .preview-fields:not(:has([data-field=start])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .preview-fields > :is([data-field=prerequisites], [data-account-picker], [data-linked-account]) { grid-column: 1 / -1; }
+    .preview-fields > label { min-width: 0; align-content: start; }
+}
+@media (max-width: 600px) {
+    body .modal-grid-2, body .preview-fields { grid-template-columns: minmax(0, 1fr); }
+    body .admin-modal-actions, body .dialog-footer { flex-wrap: wrap; }
+    body .admin-modal-field, body .preview-fields label { min-width: 0; }
+}

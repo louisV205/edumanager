@@ -99,6 +99,43 @@ class AuthenticationTest extends TestCase
         $this->assertTrue(Hash::check('password', User::whereUsername('22A10001')->firstOrFail()->password));
     }
 
+    public function test_empty_login_and_invalid_recovery_email_point_to_each_field(): void
+    {
+        $this->post('/login')->assertSessionHasErrors(['login', 'password']);
+        $this->post('/login', ['login' => 'ABC'])->assertSessionHasErrors('password');
+        $this->post('/login', ['password' => 'Example1'])->assertSessionHasErrors('login');
+        $this->assertGuest();
+        $this->post('/quen-mat-khau', ['email' => 'sai'])->assertSessionHasErrors('email');
+        $this->post('/quen-mat-khau', ['email' => 'unknown@example.test'])->assertRedirect(route('password.verify'));
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+        $this->assertCount(0, Mail::mailer()->getSymfonyTransport()->messages());
+    }
+
+    public function test_resend_countdown_survives_reload_and_preserves_original_code(): void
+    {
+        $this->freezeTime();
+        $code = $this->requestCode();
+        $this->travel(30)->seconds();
+        $this->post('/xac-minh-ma/gui-lai')->assertRedirect(route('password.verify'));
+        $this->get('/xac-minh-ma')->assertSee('00:15');
+        $this->get('/xac-minh-ma')->assertSee('00:15');
+        $this->assertCount(1, Mail::mailer()->getSymfonyTransport()->messages());
+        $this->post('/xac-minh-ma', ['otp' => $code])->assertRedirect(route('password.reset'));
+    }
+
+    public function test_fifth_invalid_code_ends_recovery_without_changing_password(): void
+    {
+        $this->requestCode();
+        $user = User::whereUsername('22A10001')->firstOrFail();
+        for ($attempt = 1; $attempt < 5; $attempt++) {
+            $this->post('/xac-minh-ma', ['otp' => '000000'])->assertSessionHasErrors('otp');
+        }
+        $this->post('/xac-minh-ma', ['otp' => '000000'])->assertRedirect(route('password.request'))
+            ->assertSessionMissing('password_reset');
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+        $this->assertSame($user->password, $user->fresh()->password);
+    }
+
     public function test_resending_requires_a_new_verification(): void
     {
         $code = $this->requestCode();

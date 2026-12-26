@@ -35,7 +35,7 @@ class SaveUserRequest extends FormRequest
     {
         return [
             '*.required' => 'Vui lòng nhập :attribute.',
-            '*.max' => ':attribute vượt quá độ dài cho phép.',
+            '*.max' => ':Attribute tối đa :max ký tự.',
             '*.string' => ':attribute phải là văn bản.',
             'username.regex' => 'Tên đăng nhập chỉ dùng chữ cái không dấu, số, dấu chấm, dấu gạch ngang hoặc gạch dưới.',
             'username.unique' => 'Tên đăng nhập đã được sử dụng.',

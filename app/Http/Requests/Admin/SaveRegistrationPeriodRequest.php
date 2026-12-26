@@ -48,9 +48,9 @@ class SaveRegistrationPeriodRequest extends FormRequest
             'end_date.after' => 'Thời gian đóng phải sau thời gian mở.',
             'status.required' => 'Vui lòng chọn trạng thái đợt.',
             'status.in' => 'Trạng thái đợt đăng ký không hợp lệ.',
+            'max_credits.gte' => 'Tín chỉ tối đa phải từ mức tối thiểu trở lên, hoặc bằng 0 nếu không giới hạn.',
             'min_credits.*' => 'Tín chỉ tối thiểu phải là số nguyên không âm.',
             'max_credits.*' => 'Tín chỉ tối đa phải là số nguyên không âm.',
-            'max_credits.gte' => 'Tín chỉ tối đa phải từ mức tối thiểu trở lên, hoặc bằng 0 nếu không giới hạn.',
         ];
     }
 }

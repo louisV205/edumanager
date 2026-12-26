@@ -9,6 +9,18 @@ use Illuminate\Validation\ValidationException;
 
 class XepLichService
 {
+    public const MESSAGES = [
+        'date.*' => 'Hãy chọn ngày học hợp lệ.',
+        'start_time.*' => 'Hãy nhập giờ bắt đầu theo định dạng giờ và phút.',
+        'end_time.after' => 'Giờ kết thúc phải sau giờ bắt đầu.',
+        'end_time.*' => 'Hãy nhập giờ kết thúc theo định dạng giờ và phút.',
+        'room.*' => 'Hãy nhập phòng học, tối đa 50 ký tự.',
+        'session_count.*' => 'Số buổi phải là số nguyên từ 1 đến 365.',
+        'lecturer_id.*' => 'Hãy chọn giảng viên trong danh sách.',
+        'reason.*' => 'Hãy nhập lý do, tối đa 500 ký tự.',
+        'section_id.*' => 'Hãy chọn lớp học phần trong danh sách.',
+    ];
+
     public const SLOT_RULES = [
         'date' => 'required|date_format:Y-m-d',
         'start_time' => 'required|date_format:H:i',

@@ -39,7 +39,7 @@ class ThoiKhoaBieuController extends Controller
             'session_id' => 'required|integer',
             'request_type' => 'required|in:pause,move,add',
             'reason' => 'required|string|max:500',
-        ] + ($request->input('request_type') === 'pause' ? [] : XepLichService::SLOT_RULES));
+        ] + ($request->input('request_type') === 'pause' ? [] : XepLichService::SLOT_RULES), XepLichService::MESSAGES);
         $lecturer = $request->user()->lecturer;
         LichHocService::save(fn () => DB::transaction(function () use ($data, $service, $lecturer) {
             $session = DB::table('section_sessions')->where('id', $data['session_id'])->first();

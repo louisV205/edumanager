@@ -51,7 +51,7 @@ class SaveProfileRequest extends FormRequest
             'user_id.prohibited' => 'Không thể đổi tài khoản liên kết của hồ sơ đã tạo.',
             '*.required' => 'Vui lòng nhập :attribute.',
             '*.string' => ':attribute phải là văn bản.',
-            '*.max' => ':attribute vượt quá độ dài cho phép.',
+            '*.max' => ':Attribute tối đa :max ký tự.',
             'code.alpha_dash' => 'Mã hồ sơ chỉ dùng chữ không dấu, số, gạch ngang hoặc gạch dưới.',
             'status.in' => 'Trạng thái không phù hợp với loại hồ sơ.',
             'email.email' => 'Email không hợp lệ.',

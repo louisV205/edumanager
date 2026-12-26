@@ -6,12 +6,13 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title') · EduManager</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-    <link rel="stylesheet" href="{{ asset('css/admin-preview.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/admin-preview.css') }}?v={{ filemtime(public_path('css/admin-preview.css')) }}">
     @stack('styles')
     @if (request()->routeIs('admin.thongbao'))
         <link rel="stylesheet" href="{{ asset('css/portal.css') }}">
     @endif
-    <script src="{{ asset('js/admin-preview.js') }}" defer></script>
+    <script src="{{ asset('js/admin-preview.js') }}?v={{ filemtime(public_path('js/admin-preview.js')) }}" defer
+            data-errors="{{ json_encode($errors->getMessages() + $errors->contact->getMessages()) }}"></script>
 </head>
 <body>
 @php
